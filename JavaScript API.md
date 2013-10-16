@@ -1,20 +1,18 @@
 JavaScript API
 ==============
 
-Overview
-++++++++
+#Overview
 
 This is a typescript-esc API mockup.
 
 Many of the detailed structures are missing but the general API methods are
 present.
 
-Service Side
-------------
+##Service Side
 
 A typical ACL creation request would look something like:
 
-```typescript
+```javascript
 dracl.service.createACL({
     name: "My Photo",
     srcdoc: "Share 'My Photo' with your friends!"
@@ -27,7 +25,7 @@ dracl.service.createACL({
 
 A typical ACL verification request might look like:
 
-```typescript
+```javascript
 dracl.service.verifyACL(challenge, function(resp) {
     if (resp) {
         return_resp(resp);
@@ -35,12 +33,11 @@ dracl.service.verifyACL(challenge, function(resp) {
 }
 ```
 
-Agent Side
-----------
+##Agent Side
 
 An ACL creation request would look like:
 
-```typescript
+```javascript
 dracl.agent.beginACLCreation(function(session) {
     authenticate_user(session.email, function(success) {
         if (!success) {
@@ -55,14 +52,9 @@ dracl.agent.beginACLCreation(function(session) {
 });
 ```
 
-A
-```typescript
-
-
 A management session might look like:
 
-```typescript
-
+```javascript
 function sessionProgram(session) {
     session.createGroup(function(group_key) {
         session.addMembersToGroup(group_key, [user1, user2], function(group_member) {
@@ -70,7 +62,6 @@ function sessionProgram(session) {
         });
     });
 }
-
 dracl.agent.openKey("0x1111212", function(session) {
     if (session) {
         sessionProgram(session);
@@ -87,11 +78,11 @@ dracl.agent.openKey("0x1111212", function(session) {
         });
     }
 });
-```                
+```
 
+#API
 
-
-```typescript
+```javascript
 module dracl {
     module service {
         createACL(details: object, callback: function(acl?: string));
@@ -209,6 +200,7 @@ module dracl {
          * caller access to the encrypted private key. This way the
          * authentication agent can store the user's key on the server for safe
          * keeping.
+         */
         createKey(function(session?: ManagementSession, key?: UserKeyPair));
     }
 }
