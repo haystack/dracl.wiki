@@ -136,9 +136,9 @@ revealing `Rb` to the authentication agent (this should be possible).
 
 #### Membership Revocation E
 
-A more secure but unfortunately inefficient solution is to use two group keys,
-one controlled by the authentication agent and the other controlled by the
-producer. On creation, the ACL would only contain the 
+A more secure solution is to use two keys, one controlled by the user, the other
+by the authentication agent.
 
-TODO (food)
-
+When updating an ACL, the authentication agent would wrap encrypt the old ACL
+with the new key. This way the authentication agent would be able to revoke
+access but not grant access.
