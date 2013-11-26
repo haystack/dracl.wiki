@@ -12,7 +12,7 @@ DRACL has 4 main parties:
 Communication Diagram
 =====================
 
-![](//raw.github.com/wiki/haystack/dracl/communication.svg)
+![](//raw.github.com/wiki/haystack/dracl/communication.png)
 
 Roles And Constraints
 =====================
