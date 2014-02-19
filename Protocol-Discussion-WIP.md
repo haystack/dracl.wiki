@@ -258,6 +258,11 @@ def makeTickets(entityKeys, resourceKey):
   }
 ```
 
+## Regenerate ACL
+
+TODO: A service must be able to ask a producer to regenerate ACLs periodically
+(especially in the case of server break-ins).
+
 ## Encrypted Resource
 
 In addition to protecting resources with ACLs, resources can be directly
