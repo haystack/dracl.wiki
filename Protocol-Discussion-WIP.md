@@ -63,6 +63,41 @@ Resource
 Encrypted Resource
 : Content encrypted to a set of entities.
 
+# Overview
+
+This section gives a very broad overview of the protocol sans details.
+
+### Friends
+
+To add a friend (consumer) to one's contacts, the producer creates a user
+entity by (a) generating a symmetric entity key for the new user entity and (b)
+giving this key to the friend.
+
+### Groups
+
+To make a group, the producer (a) generates a symmetric entity key for the new
+group entity and (b) encrypts this symmetric key to all of the member entities.
+The producer then distributes the encrypted key using the distribution system.
+
+### ACLs
+
+To grant access to a piece of content, the producer generates a symmetric
+resource key, (anonymously) encrypts it with the key of the entity to be given
+access, and then gives both the encrypted and unencrypted resource keys to the
+service.
+
+### Authentication
+
+To check access, the service encrypts a challenge with the resource key and
+sends the challenge and the encrypted resource key to the consumer requesting
+access. The consumer must then decrypt the encrypted resource key and then use
+the resource key to decrypt and return the challenge.
+
+### Key Distribution
+
+Encrypted entity keys will be distributed to consumers using some distribution
+system TBD. I discuss possible solutions below.
+
 # Knowledge Constraints
 
 The service may know:
