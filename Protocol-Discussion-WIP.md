@@ -3,7 +3,7 @@ DRACL
 
 # Purpose
 
-The purpose of dracl is to provide a distributed access control list mechanism.
+The purpose of DRACL is to provide a distributed access control list mechanism.
 This protocol allows users to access content without identifying themselves and
 without (overly) trusting or relying on third parties.
 
