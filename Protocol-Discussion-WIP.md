@@ -78,7 +78,7 @@ The authentication agent may know:
 
 Explicit Negative Constraints:
  * An authentication agent SHOULD NOT be able to act on behalf of any party
-   using it's service. This constraint MAY be relaxed to make account recovery
+   using its service. This constraint MAY be relaxed to make account recovery
    possible.
  * A service MUST NOT be able to determine the members of a group.
  * A service MUST NOT be able to access a producer's resources on other
@@ -131,7 +131,7 @@ symmetric ACL and provides a human readable description of the request. The
 producer's user agent may either return a NAK or an ACL of the requested form
 (asymmetric or symmetric).
 
-To make the ACL itself, the producer's user agent contacts it's authentication
+To make the ACL itself, the producer's user agent contacts its authentication
 provider, chooses the members of the ACL, downloads the relevant group keys,
 generates the necessary resource keys and then generate the ACL locally (in the
 user agent).
@@ -249,8 +249,8 @@ def makeTickets(groupKeys, resourceKey):
 
 ## Encrypted Resource
 
-In addition to ACL's for protecting resources, resources can be directly
-encrypted with group keys. Encrypted Resources are basically symmetricACL's
+In addition to ACLs for protecting resources, resources can be directly
+encrypted with group keys. Encrypted Resources are basically symmetricACLs
 except that the resourceKey is used to encrypt the actual resource and is not
 given to the service.
 
