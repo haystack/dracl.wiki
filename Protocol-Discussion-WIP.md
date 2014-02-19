@@ -40,7 +40,7 @@ User
 : The user (the person). Either the producer, consumer, or both.
 
 Entity
-: Something to which access is given.
+: Someone or a group of someones to which access is given.
 
 Group Entity
 : A specific type of entity that contains other entities.
@@ -112,9 +112,9 @@ Additionally, all encryption is assumed to be randomized and authenticated.
 
 ## Initialization (both producers and consumers)
 
-On initial signup, user agents generate "user keypairs" (or use existing GPG
+On initial sign-up, user agents generate "user keypairs" (or use existing GPG
 keys). When this document refers to `consumerKey` or `producerKey`, it is
-refering to a "user keypair".
+referring to a "user keypair".
 
 The user agent must also generate a symmetric `dataKey`. This key is is used to
 encrypt any sensitive information (private keys etc) stored on the
@@ -126,7 +126,7 @@ key is used instead of just turning the password into a key to allow the user
 to easily change his or her password.
 
 
-## Signup
+## Sign-up
 
 When signing up with an authentication agent, the user should generate a new
 asymmetric keypair called the sharedKeypair and share it with the
@@ -292,7 +292,7 @@ For further details, see the User Entity section.
 
 ## Entities
 
-Entitys are the basic unit of access control.
+Entities are the basic unit of access control.
 
 To create an entity, the producer's user agent generates an entity and uploads
 it to the authentication agent. More specifically, the authentication agent
