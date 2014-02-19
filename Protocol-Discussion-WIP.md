@@ -39,20 +39,29 @@ User Agent
 User
 : The user (the person). Either the producer, consumer, or both.
 
-Named Group
-: A (named) group of groups that share access to a common group key.
+Entity
+: Something to which access is given.
 
-Anonymous Group
-: A (unnamed) group of groups that share access to a common group key.
+Group Entity
+: A specific type of entity that contains other entities.
 
-User Group
-: A "group" containing exactly one consumer.
+Named Group Entity
+: A (named) group of other entities that share access to a common entity key.
+
+Anonymous Group Entity
+: A (unnamed) group of other entities that share access to a common entity key.
+
+User Entity
+: An entity that contains exactly one consumer.
 
 ACL
 : An object that can be used to check access to a resource.
 
 Resource
 : Content restricted by an ACL.
+
+Encrypted Resource
+: Content encrypted to a set of entities.
 
 # Knowledge Constraints
 
@@ -61,26 +70,27 @@ The service may know:
  * The resource being served (unless encrypted)
 
 The producer may know:
- * The groups it administers and their members.
- * The identities of the members that have retrieved a group key
+ * The entities it administers and, in the case of group entities, their members.
+ * The identities of the members that have retrieved entity keys
 
 The consumer may know:
- * The groups it is a part of.
- * If two consumers collude, they may find the intersection of the groups to which they belong.
- * Resources accessible to a group of which the user is a member.
+ * The group entities to which it belongs.
+ * If two consumers collude, they may find the intersection of the group
+   entities to which they belong.
+ * Resources accessible to a group entity of which the user is a member.
  * A resource's producer
 
 The authentication agent may know:
- * Its producers' groups.
- * The members of its producers' groups.
- * The services used by its producers and the groups used on said services.
- * When a user requests access to a group key.
+ * Its producers' entities.
+ * The members of its producers' group entities.
+ * The services used by its producers and the entities used on said services.
+ * When a user requests access to a entity key.
 
 Explicit Negative Constraints:
  * An authentication agent SHOULD NOT be able to act on behalf of any party
    using its service. This constraint MAY be relaxed to make account recovery
    possible.
- * A service MUST NOT be able to determine the members of a group.
+ * A service MUST NOT be able to determine the members of a group entity.
  * A service MUST NOT be able to access a producer's resources on other
    services.
 
@@ -132,7 +142,7 @@ producer's user agent may either return a NAK or an ACL of the requested form
 (asymmetric or symmetric).
 
 To make the ACL itself, the producer's user agent contacts its authentication
-provider, chooses the members of the ACL, downloads the relevant group keys,
+provider, chooses the members of the ACL, downloads the relevant entity keys,
 generates the necessary resource keys and then generate the ACL locally (in the
 user agent).
 
@@ -140,7 +150,7 @@ user agent).
 Service         Publisher           Authentication Agent
    |-(ACL Request)->|                        |
    |                |<-(Choose ACL Members)->|
-   |                |<-(Download Group Keys)-|
+   |                |<-(Download Entity Keys)-|
    |          <Generate ACL>
    |<-(Upload ACL)--|
 ```
@@ -161,22 +171,23 @@ def createACLRequest(description, revocable=False, symmetric=True):
 
 ### ACL
 
-Any ACL can include up to 8 groups (because I like the number 8). If fewer
-than 8 group are included, fake/random data should be used to fill the
-remaining space. This way, the number of people/groups with access to a
-resource is indeterminable.
+Any ACL can include up to 8 entities (because I like the number 8). If fewer
+than 8 entities are included, fake/random data should be used to fill the
+remaining space. This way, the number of entities with access to a resource is
+indeterminable.
 
-If more than 8 groups must be included, the authentication agent should ask the
-user agent to should create anonymous groups (literally just unnamed groups).
-The composition of these groups is up to the authentication agent but should
-probably be based on previous ACL composition (make anonymous groups from
-common pairs).
+If more than 8 entities must be included, the authentication agent should ask the
+user agent to should create anonymous group entities (literally just unnamed
+group entities). The composition of these group entities is up to the
+authentication agent but should probably be based on previous ACL composition
+(make anonymous group entities from common pairs).
 
-Note: We could just stick with 1 group per ACL however, allowing multiple
-groups per ACL could significantly limit the number of groups in the system.
+Note: We could just stick with 1 entity per ACL however, allowing multiple
+entities per ACL could significantly limit the number of entities in the
+system.
 
 ```python
-def symmetricACL(producerKey, group_ids):
+def symmetricACL(producerKey, entity_ids):
   resourceKey = generateSymmetricKey()
 
   return {
@@ -184,21 +195,21 @@ def symmetricACL(producerKey, group_ids):
     "subtype": "symmetric",
     "serviceData": resourceKey,
     # This is an optional field that specifies what key (asymmetric),
-    # revoke a group's access to this resource. See Revocation.
+    # revoke a entity's access to this resource. See Revocation.
     "revocationKey": ID(sharedKeypair),
     # Note: We could theoretically just use a symmetric key here:
-    "members": Encrypt(sharedKeypair.public, group_ids),
+    "members": Encrypt(sharedKeypair.public, entity_ids),
     "consumerData": Signed(producerKey.private, {
       "type": "ACL Challenge",
       "subtype": "symmetric",
       "revocationKey": ID(sharedKeypair),
       "producer": producerID, # This will probably be something of the form producer@domain
-      "data": makeTickets([lookupGroupKey(group_id) for group_id in group_ids], resourceKey),
+      "data": makeTickets([lookupEntityKey(entity_id) for entity_id in entity_ids], resourceKey),
     })
   }
 
 
-def asymmetricACL(producerKey, group_ids):
+def asymmetricACL(producerKey, entity_ids):
   # Note, it might be possible to optimize this by using an intermediate
   # symmetric key. (tickets(inter_key), encrypt(inter_key, big_public_key))
   resourceKey = generateAsymmetricKey()
@@ -207,38 +218,38 @@ def asymmetricACL(producerKey, group_ids):
     "type": "ACL",
     "subtype": "asymmetric",
     "revocationKey": ID(sharedKeypair),
-    "members": Encrypt(sharedKeypair.public, group_ids),
+    "members": Encrypt(sharedKeypair.public, entity_ids),
     "serviceData": resourceKey.public,
     "consumerData": Signed(producerKey.private, {
       "type": "ACL Challenge",
       "subtype": "asymmetric",
       "revocationKey": ID(sharedKeypair),
       "producer": producerID,
-      "data": makeTickets([lookupGroupKey(group_id) for group_id in group_ids], resourceKey.private),
+      "data": makeTickets([lookupEntityKey(entity_id) for entity_id in entity_ids], resourceKey.private),
     })
   }
 
 
-def getGroupSecret(key):
-  # Returns some shared secret for the group. Here, I just return SHA256(privateKey)
+def getEntitySecret(key):
+  # Returns some shared secret for the entity. Here, I just return SHA256(privateKey)
   return SHA256(key.private)
 
-def makeTickets(groupKeys, resourceKey):
-  ticketSet = [AnonEncrypt(groupKey, resourceKey) for k in groupKeys)]
+def makeTickets(entityKeys, resourceKey):
+  ticketSet = [AnonEncrypt(entityKey, resourceKey) for k in entityKeys)]
 
 
   # The tags are an optimization. As the tickets will be encrypted
   # anonymously, finding the right ticket would usually take up to 8*g
   # (potentially asymmetric) decryption operations where g is the number of the
-  # number of groups assigned by this producer to the consumer (try each
-  # ticket with each group key). The tags, however, allow the consumer to
+  # number of entities assigned by this producer to the consumer (try each
+  # ticket with each entity key). The tags, however, allow the consumer to
   # perform g+2 sha256 sums calculations to find the right ticket and 1
   # decryption to decrypt it.
 
   tag = SHA256(ticketSet)
-  tagSet = [SHA256(getGroupSecret(groupKey), tag) for groupKey in groupKeys]
+  tagSet = [SHA256(getEntitySecret(entityKey), tag) for entityKey in entityKeys]
 
-  # Padding is added to ensure that the number of included group keys cannot be
+  # Padding is added to ensure that the number of included entity keys cannot be
   # guessed. Basically, add fake "tags" and "tickets" filled with random data.
   # May not really be necessary.
   return {
@@ -250,17 +261,17 @@ def makeTickets(groupKeys, resourceKey):
 ## Encrypted Resource
 
 In addition to protecting resources with ACLs, resources can be directly
-encrypted with group keys. Encrypted Resources are basically symmetricACLs
+encrypted with entity keys. Encrypted Resources are basically symmetricACLs
 except that the resourceKey is used to encrypt the actual resource and is not
 given to the service.
 
 ```python
-def encryptedResource(producerKey, groupKeys, resource):
+def encryptedResource(producerKey, entityKeys, resource):
   resourceKey = generateSymmetricKey()
   return Signed(producerKey.private, {
     "type": "Resource",
     "producer": producerID, # This will probably be something of the form producer@domain
-    "tickets": makeTickets(groupKey, resourceKey),
+    "tickets": makeTickets(entityKey, resourceKey),
     "resource": Encrypt(resourceKey, resource)
   })
 ```
@@ -268,42 +279,39 @@ def encryptedResource(producerKey, groupKeys, resource):
 ## Friend
 
 When a producer adds a consumer to his or her "friend list", the producer's
-user agent creates a new "user" group (with a symmetric key) containing only
-the specified user. The user group key will probably be encrypted with the
-consumer's public key and transfered to the consumer either via the
-distribution system (described later) or sent directly via a side channel
-(email etc.).
+user agent creates a new "user" entity (with a symmetric key). The user entity
+key will probably be encrypted with the consumer's public key and transfered to
+the consumer either via the distribution system (described later) or sent
+directly via a side channel (email etc.).
 
-Assigning each user a user group key (1) reduces this system's dependency on
+Assigning each user a user entity key (1) reduces this system's dependency on
 asymmetric encryption (making it easier to fix if quantum computing ever
-becomes a reality) and (2) makes access control and group assignments easier
-(keep reading).
+becomes a reality) and (2) simplifies ACL creation/group management.
 
-For further details, see the User Group section.
+For further details, see the User Entity section.
 
-## Groups
+## Entities
 
-Groups are the basic unit of access control.
+Entitys are the basic unit of access control.
 
-To create a group, the producer's user agent generates a group and uploads it
-to the authentication agent. More specifically, the authentication agent asks
-the user agent to make a group, the user agent generates the group key and
-relevant data structures, and then returns the group to the authentication
+To create an entity, the producer's user agent generates an entity and uploads
+it to the authentication agent. More specifically, the authentication agent
+asks the user agent to make an entity, the user agent generates the entity key
+and relevant data structures, and then returns the entity to the authentication
 agent.
 
 ```
 Producer     Authentication Agent
-   |<--(Request Group)-|
-   |--(Group or NAK)-->|
+   |<--(Request Entity)-|
+   |--(Entity or NAK)-->|
 ```
 
-There are three types of groups: named, anonymous, and user.
+There are three types of entities: named group, anonymous group, and user.
 
-### Named Group
+### Named Group Entities
 
-Named groups are analogous to Google Plus circles. They can contain other
-groups (including user and anonymous groups). Additionally, they are mutable.
-
+Named group entities are analogous to Google Plus circles. They can contain
+other entities. Additionally, they are mutable.
 
 #### Create
 
@@ -315,8 +323,8 @@ This is a very quick and dirty sketch of a named group creation function.
 # Authentication Agent
 def createNamedGroupRequest(group_name, members=[]):
   return {
-    "type": "Group Create",
-    "subtype": "named",
+    "type": "Entity Create",
+    "subtype": "Named Group",
     "name": group_name,
     "members": members
   }
@@ -324,41 +332,41 @@ def createNamedGroupRequest(group_name, members=[]):
 # User Agent
 def createNamedGroup(producerKey, group_name, members=[], supersedes=None):
   secretKey = generateSymmetricKey()
-  group_def = {
-    "type": "named",
+  entity_def = {
+    "type": "Named Group",
       "name": group_name,
-      "id": generateGroupId(),
+      "id": generateEntityId(),
       "members": [],
       "supersedes": supersedes
   }
 
-  group = {
-    "type": "Group",
-    "group": group_def,
+  entity = {
+    "type": "Entity",
+    "data": entity_def,
     "private": Encrypt(dataKey, {
-      "hash": SHA256(group_def), # Used to verify integrity of the group name.
+      "hash": SHA256(entity_def), # Used to verify integrity of the group name.
       "secretKey": secretKey
     })
   }
 
   # Give access to superseded group
   if supersedes:
-    distributeResource(encryptedResource(producerKey, [lookupGroupKey(supersedes)], secretKey))
+    distributeResource(encryptedResource(producerKey, [lookupEntityKey(supersedes)], secretKey))
 
   # Initial Members
   if members:
-    addMembersToGroup(producerKey, group, members)
+    addMembersToGroup(producerKey, entity, members)
 
 ```
 
 #### Add Member
 
-To add a member (either a named group or user group), to a named group, the
-authentication agent passes an "Add To Group" request to the producer's user
-agent. If the producer chooses to add the members to the group, the user agent
-will decrypt the group's secretKey and wrap it in an encrypted resource
-decryptable by the new members. It will then distribute this encrypted group
-key using the distribution system.
+To add a member (an entity), to a named group entity, the authentication agent
+passes an "Add To Group" request to the producer's user agent. If the producer
+chooses to add the members to the group, the user agent will decrypt the
+group's secretKey and wrap it in an encrypted resource decryptable by the new
+members.  It will then distribute this encrypted group entity key using the
+distribution system.
 
 ```
 Producer     Authentication Agent    Distribution System
@@ -382,8 +390,8 @@ def addMembersToGroup(producerKey, group, members):
 
   # skipped: ... Add Members to group structure, regenerate the hash, and re-encrypt ...
 
-  group_key = getGroupKey(group)
-  member_keys = [getGroupKey(member) for member in members] # Remember, group members are always groups.
+  group_key = getEntityKey(group)
+  member_keys = [getEntityKey(member) for member in members]
 
   while member_keys:
     distributeResource(encryptedResource(producerKey, member_keys[:8], group_key))
@@ -395,7 +403,7 @@ def addMembersToGroup(producerKey, group, members):
 
 #### Remove Member
 
-To remove a consumer from a group, the group must be recreated without the
+To remove a member from a group entity, the group must be recreated without the
 member to be removed. While this will prevent the consumer from accessing newly
 created resources, he or she will, by default, retain access to past resources.
 To remove access, the user's access to a resource must be revoked on a resource
@@ -413,49 +421,50 @@ Producer  Authentication Agent    Distribution System
 ```python
 
 def removeMembersFromGroup(producerKey, group, members):
-  new_group = createNamedGroup(group["group"]["name"], members=list(set(group["group"]["members"]) - set(member_ids)), supersedes=group_id)
-  containing_groups = findGroupsWithMember(group)
-  # ... Recreate `containing_groups` recursively. (TODO)
+  new_group = createNamedGroup(group["data"]["name"], members=list(set(group["data"]["members"]) - set(member_ids)), supersedes=group_id)
+  containing_entities = findEntitiesWithMember(group)
+  # ... Recreate `containing_entities` recursively. (TODO)
 
 ```
 
 ### Anonymous Group
 
-Unlike named groups, anonymous groups contain a list of members instead of a
-name. Additionally, anonymous groups are immutable. Basically, they are a way
-of transparently grouping named/user groups together if more than 8 groups are
-given access to a resource.
+Unlike named group entities, anonymous group entities contain a list of members
+instead of a name. Additionally, anonymous group entities are immutable. Basically,
+they are a way of transparently grouping other entities if more than 8 entities
+are given access to a resource.
 
 #### Create
 
-To create an anonymous group, the authentication agent asks the producer's user
-agent to create an anonymous group from a list of members. The user should not
-be prompted by the user agent on anonymous group creation (they can't be used
-to trick the user).
+To create an anonymous group entity, the authentication agent asks the
+producer's user agent to create an anonymous group entity from a list of
+members. The user should not be prompted by the user agent on anonymous group
+entity creation (they can't be used to trick the user).
 
 ```python
 # Authentication Agent
-def createAnonymousGroupRequest(group_ids):
+def createAnonymousGroupRequest(entity_ids):
   return {
-    "type": "Group Create",
-    "subtype": "anonymous",
-    "members": group_ids
+    "type": "Entity Create",
+    "subtype": "Anonymous Group",
+    "members": entity_ids
   }
 
 
 # User Agent
 def createAnonymousGroup(producerKey, members):
-  group_id = generateGroupId()
+  group_id = generateEntityId()
   secretKey = generateSymmetricKey()
+  group_def = {
+    "type": "Anonymous Group",
+    "members": member_ids,
+    "id": group_id
+  }
   group = {
-    "type": "Group",
-    "group": {
-      "type": "anonymous",
-      "members": member_ids,
-      "id": group_id
-    },
+    "type": "Entity",
+    "data": group_def,
     "private": Encrypt(dataKey, {
-      "hash": SHA256(group), # Used to verify integrity of the group name.
+      "hash": SHA256(group_def), # Used to verify integrity of the group name.
       "secretKey": secretKey
     })
   }
@@ -465,38 +474,42 @@ def createAnonymousGroup(producerKey, members):
 ```
 
 
-### User Group
+### User Entity
 
-Every friend is a member of a unique group. A user group is simply an immutable
-named group that contains a single member. However, the single member is NOT
-another group (like anonymous/named groups).
+Every friend has a user entity. DRACL uses this user entity to assign a
+symmetric key to every consumer a producer "friends".
 
 #### Create
 
 ```
 Producer      Authentication Agent    Distribution System
-   |<-(Create User Group)-|               |
-   |---(User Group)------>|               |
-   |                                      |
-   |---(Encrypted User Group)------------>|
+   |<-(Create User Entity)-|               |
+   |---(User Entity)------>|               |
+   |                                       |
+   |---(Encrypted User Entity)------------>|
 ```
 
 ```python
-def createUserGroup(name, consumerKey, consumerId):
+def createUserEntity(name, consumerKey, consumerId):
   secretKey = generateSymmetricKey()
-  user_group = {
-    "type": "Group",
-    "group": {
-      "type": "user",
-      "name": name,
-      "id": consumerId
-    },
+  user_def = {
+    "type": "User",
+    "name": name,
+    "id": consumerId
+  }
+
+  user = {
+    "type": "Entity",
+    "data": user_def,
     "private": Encrypt(dataKey, {
-      "hash": SHA256(group), # Used to verify integrity of the group name.
+      "hash": SHA256(user_def),
       "secretKey": secretKey
     })
   }
+
   distributeResource(Encrypt(consumerKey.public, secretKey))
+
+  return user
 ```
 
 ## Authentication
@@ -509,7 +522,7 @@ Quick overview:
     block to the consumer.
  3. The consumer checks the signature on the consumerData block. Otherwise, fail.
  4. The consumer tries to decrypt the attached tickets to retrieve the
-    resourceKey. If that fails, the consumer updates his or her group keys and
+    resourceKey. If that fails, the consumer updates his or her entity keys and
     tries again. If it still fails, the consumer fails.
  5. The consumer decrypts the challenge.
  6. The consumer checks the challenge condition expression. If it fails, the consumer should fail.
@@ -569,7 +582,7 @@ Recall, the tickets are in the form:
 }
 ```
 
-To decrypt the attacked tickets, the consumer iterates through his or her group
+To decrypt the attached tickets, the consumer iterates through his or her entity
 keys for a specific consumer and attempts to match them against each tickets
 "tag":
 
@@ -580,10 +593,10 @@ def decryptTickets(producerId, ticketData):
   baseTag = SHA256(tickets)
   tagMap = { tag: ticket for tag, ticket in zip(tags, tickets) }
 
-  for groupKey in groupKeysForProducer(producerId):
-    tag = SHA256(baseTag, getGroupSecret(groupKey))
+  for entityKey in entityKeysForProducer(producerId):
+    tag = SHA256(baseTag, getEntitySecret(entityKey))
     if tag in tagMap:
-      return AnonDecrypt(groupKey, tagMap[tag])
+      return AnonDecrypt(entityKey, tagMap[tag])
 ```
 
 
@@ -593,12 +606,12 @@ For a consumer's access to a resource to be revoked, the following conditions mu
 
   1. The resource must be revocable.
   2. The service must ask the authentication agent for an updated ACL.
-  3. A member must have been removed from one of the groups.
+  3. A member must have been removed from one of the entities.
 
 If these conditions are met, the authentication agent will issue a revocation
-ACL that includes the updated groups. This ACL is created by the authentication
-agent itself (without producer intervention) and must be signed with the ACL's
-`revocationKey`.
+ACL that includes the updated entities. This ACL is created by the
+authentication agent itself (without producer intervention) and must be signed
+with the ACL's `revocationKey`.
 
 ```python
 def createRevocationACL(acl):
