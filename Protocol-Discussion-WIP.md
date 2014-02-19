@@ -249,7 +249,7 @@ def makeTickets(groupKeys, resourceKey):
 
 ## Encrypted Resource
 
-In addition to ACLs for protecting resources, resources can be directly
+In addition to protecting resources with ACLs, resources can be directly
 encrypted with group keys. Encrypted Resources are basically symmetricACLs
 except that the resourceKey is used to encrypt the actual resource and is not
 given to the service.
