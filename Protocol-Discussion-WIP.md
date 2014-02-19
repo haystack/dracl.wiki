@@ -638,14 +638,50 @@ may not gain access to the resource.
 
 # Distribution
 
-There are a couple of options for distributing encrypted resource (including
-keys). The simplest is a basic JSON API.
+This system needs some way to distribute entity keys. Given a "smart"
+distribution server, each consumer could simply ask for his or her entity keys.
+However, to simplify things, a "dumb" file server is preferable.
 
-We could also use something like bittorrent however, this could have some
-privacy implications (reveal information about who knows who) and could also
-add quite a bit of overhead downloading/storage. On the otherhand, this could
-pretty much take the authentication agent out of the picture (if the producer
-doesn't care about revocation).
+#### Feeds
+
+The simple solution is to give each entity a "feed" that lists all group entity keys
+encrypted to this entity (remember, group entities can be members of other
+group entities). Unfortunately, even if this feed is encrypted with the
+entity's key, an attacker could learn information about group membership
+through update times. That is, if userA's "feed" is updated at the same time as
+userB's there is a reasonable chance that they were just put into the same
+group.
+
+One possible solution is to make the feed URLs private but this means trusting
+the distribution server (the feed URLs can't be private to the distribution
+server).
+
+#### Predictable Locations
+
+Instead of updating feeds in-place, one could use a cryptographic counter.
+That is, entity keys encrypted to entity E would be located at:
+
+  1. `/SHA256(E.entitySecret+1)`
+  2. `/SHA256(E.entitySecret+2)`
+  2. `/SHA256(E.entitySecret+3)`
+  ...
+
+This system would actually require one fewer request per entity key fetch
+because a feed wouldn't have to be downloaded.
+
+#### Granularity
+
+Another question is granularity. That is, as groups can be recursive, consumers
+will need to check `n` feeds/predictable locations where `n` is the number of
+entities (for a particular consumer) to which they belong. This is obviously
+suboptimal.
+
+A possible solution is to require that the producer generate the
+feed/predictable locations on a user entity by user entity basis. That is, each
+user entity will have either a feed or predictable location set which he or she
+will check for new entity keys. However, this could add quite a bit of overhead
+on the part of the producer.
+
 
 # Browser Integration
 
