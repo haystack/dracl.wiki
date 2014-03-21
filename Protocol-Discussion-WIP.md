@@ -797,3 +797,30 @@ See [[JavaScript API]] (out of date).
 
 Currently, only: [[Mockups: Create ACL]]
 
+# What Ifs/Other Ideas
+
+## What if someone tries to crack an ACL?
+
+Instead of using authenticated encryption (crackable offline) we can encrypt
+the resource key with the group key using with unauthenticated encryption and
+then in turn, encrypt the challenge with the resource key with unauthenticated
+encryption.
+
+If we do this we'll have to attach a certificate (signed by the producer) that
+states:
+
+  1. This ACL may be used by *domain*
+  2. This ACL was issued by *producer*
+
+Additionally, producers will have to verify that they are talking to *domain*
+using some other channel (such as SSL).
+
+## What if an ACL expires (or a contained group expires) and the authentication agent is gone?
+
+We can't do anything. However, we can allow both expirable and non-expirable
+ACLs.
+
+## Expiration without revealing groups.
+
+We might be able to do this with many-to-one public-private keys.
+
