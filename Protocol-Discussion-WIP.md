@@ -98,30 +98,101 @@ the resource key to decrypt and return the challenge.
 Encrypted entity keys will be distributed to consumers using some distribution
 system TBD. I discuss possible solutions below.
 
-# Knowledge Constraints
+# Preferred Knowledge Constraints
 
-The service may know:
- * A resource's producer.
- * The resource being served (unless encrypted)
+## Authentication Provider
 
-The producer may know:
- * The entities it administers and, in the case of group entities, their members.
- * The identities of the members that have retrieved entity keys
+The authentication provider doesn't inherently need to know anything.
 
-The consumer may know:
- * The group entities to which it belongs.
- * If two consumers collude, they may find the intersection of the group
-   entities to which they belong.
- * Resources accessible to a group entity of which the user is a member.
- * A resource's producer
+The relaxable restrictions are as follows:
 
-The authentication agent may know:
- * Its producers' entities.
- * The members of its producers' group entities.
- * The services used by its producers and the entities used on said services.
- * When a user requests access to a entity key.
+ * No knowledge of the guarded resource.
+ * No knowledge of the members ACLs
+ * No knowledge of the members of groups.
+ * No knowledge of the members friends.
+ * No knowledge of the members services used.
 
-Explicit Negative Constraints:
+## Service
+
+The service must only be able to determine if a consumer's user agent should be
+granted access to some resource guarded by some ACL.
+
+The relaxable restrictions are as follows:
+
+ * No knowledge of the guarded resource.
+ * No knowledge of the identity of publishers.
+ * No knowledge of the identity of consumers requesting access to resources.
+ * No knowledge of the members of its ACLs (who should be able to access
+   resources).
+ * Given the knowledge that a consumer has access to one resource, the Service
+   should not be able to determine whether or not the consumer has access to any
+   other resource.
+ * If a consumer accesses a resource multiple times, the relying party should
+   not be able to link those access requests to the same consumer.
+
+## Producer
+
+The relaxable restrictions are as follows:
+
+The producer must be able to restrict the access of his or her resources to a
+subset of his or her friends.
+
+ * No knowledge of friend identities (only know producer specific pseudonyms).
+ * No knowledge of whether or not a friend has accessed a resource.
+
+## Consumer
+
+The relaxable restrictions are as follows:
+
+The consumer must be able to access content to which he or she has been granted
+access.
+
+ * No knowledge of a resource's producer.
+ * No knowledge of which other consumers may access a resource.
+ * No knowledge of its "relationship" with any producer.
+ * No knowledge of any other consumers that have a "relationship" with this producer.
+ * No knowledge of resources to which the consumer does not have access.
+
+# Reduced Knowledge Constraints
+
+## Service
+ * No knowledge of the identity of publishers.
+   * Broken
+ * No knowledge of the guarded resource.
+   * Optional: Unless encrypted
+
+## Producer
+ * No knowledge of whether or not a friend has accessed a resource.
+   * Weakened to: Identities of consumers that MAY have accessed a resource.
+ * No knowledge of friend identities (only know producer specific pseudonyms).
+   * Optional: A user entity key may be assigned without knowing the consumer's
+     identity.
+
+## Consumer
+ * No knowledge of which other consumers may access a resource
+   * Weakened: They know which group they used to access a resource.
+ * No knowledge of a resource's producer.
+   * Broken
+ * No knowledge of its "relationship" with any producer.
+   * Weakened: If two consumers collude, they may find the intersection of the
+     group entities to which they belong. This could be used to determine if
+     the to consumer's have similar "relationships".
+
+## Authentication Agent
+* No knowledge of the guarded resource.
+  * Weakened: Knows the number of guarded resources.
+  * Weakened: Learns information (but not the resource itself) if the
+    resources ACL expires.
+* No knowledge of the members ACLs
+  * Broken
+* No knowledge of the members of groups.
+  * Broken
+* No knowledge of the members friends.
+  * Broken
+* No knowledge of the members services used.
+  * Weakened: Learns about the service if the service attempts to refresh an ACL.
+
+## Explicit Negative Constraints
  * An authentication agent SHOULD NOT be able to act on behalf of any party
    using its service. This constraint MAY be relaxed to make account recovery
    possible.
