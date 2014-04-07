@@ -830,7 +830,7 @@ We might be able to do this with many-to-one public-private keys.
 
 Give every consumer a certificate stating:
 
-  The bearer of this certificate is in group X until EXPIRATION.
+> The bearer of this certificate is in group X until EXPIRATION.
 
 The consumer would be able to access group X's resources by presenting the
 certificate to the service.
@@ -849,12 +849,12 @@ group).
 To prevent this, these certificates could be merged into a single (expiring)
 membership certificate:
 
-  The bearer of this certificate is in groups X, Y, Z... until EXPIRATION.
+> The bearer of this certificate is in groups X, Y, Z... until EXPIRATION.
 
 Unfortunately, this tells services about groups they don't need to know about.
 This can be fixed by hashing the group names:
 
-  The bearer of this certificate is in groups hash(A||salt), hash(B||salt), hash(C||salt)... with salt 'salt' until EXPIRATION.
+> The bearer of this certificate is in groups hash(A||salt), hash(B||salt), hash(C||salt)... with salt 'salt' until EXPIRATION.
  
 This means that a service can only about a group if it knows it's name.
 
@@ -869,7 +869,7 @@ we can get (almost) everything we want.
 
 When accessing a resource, the consumer would write the statement:
 
-  I am x trying to access y.
+> I am x trying to access y.
 
 And sign this with his or her (the consumer's) secret key and encrypt it with
 the producer's public key.
@@ -877,7 +877,7 @@ the producer's public key.
 The consumer would give this to the service which would then ask the
 authentication agent:
 
-  Should encrypted(signed(I am x trying to access y)) be able to access y?
+> Should encrypted(signed(I am x trying to access y)) be able to access y?
 
 This way, only the authentication agent knows about the groups, users, etc.
 
