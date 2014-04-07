@@ -13,55 +13,119 @@ without (overly) trusting or relying on third parties.
 
 There are five parties in this system:
 
+<dl>
+<dt>
 Authentication Agent
-: The agent responsible for managing a producer's "friends list" and revoking access.
+</dt>
+<dd>
+The agent responsible for managing a producer's "friends list" and revoking access.
+</dd>
 
+<dt>
 Distribution System
-: The subsystem responsible for distributing keys/other encrypted resources.
-  This might be the same service as the authentication agent.
+</dt>
+<dd>
+The subsystem responsible for distributing keys/other encrypted resources.
+This might be the same service as the authentication agent.
+<dd>
 
+<dt>
 Producer
-: The producer is the user uploading and assigning access to a resource.
+</dt>
+<dd>
+The producer is the user uploading and assigning access to a resource.
+</dd>
 
+<dt>
 Consumer
-: The consumer is the user accessing a resource.
+</dt>
+<dd>
+The consumer is the user accessing a resource.
+</dd>
 
+<dt>
 Service
-: The service is the service using DRACL to control access to its content.
+</dt>
+<dd>
+The service is the service using DRACL to control access to its content.
+</dd>
+</dl>
 
 ## Other
 
 Additionally, we define the following terms:
 
+<dl>
+<dt>
 User Agent
-: The browser acting on behalf of a user.
+</dt>
+<dd>
+The browser acting on behalf of a user.
+</dd>
 
+<dt>
 User
-: The user (the person). Either the producer, consumer, or both.
+</dt>
+<dd>
+The user (the person). Either the producer, consumer, or both.
+</dd>
 
+<dt>
 Entity
-: Someone or a group of someones to which access is given.
+</dt>
+<dd>
+Someone or a group of someones to which access is given.
+</dd>
 
+<dt>
 Group Entity
-: A specific type of entity that contains other entities.
+</dt>
+<dd>
+A specific type of entity that contains other entities.
+</dd>
 
+<dt>
 Named Group Entity
-: A (named) group of other entities that share access to a common entity key.
+</dt>
+<dd>
+A (named) group of other entities that share access to a common entity key.
+</dd>
 
+<dt>
 Anonymous Group Entity
-: A (unnamed) group of other entities that share access to a common entity key.
+</dt>
+<dd>
+A (unnamed) group of other entities that share access to a common entity key.
+</dd>
 
+<dt>
 User Entity
-: An entity that contains exactly one consumer.
+</dt>
+<dd>
+An entity that contains exactly one consumer.
+</dd>
 
+<dt>
 ACL
-: An object that can be used to check access to a resource.
+</dt>
+<dd>
+An object that can be used to check access to a resource.
+</dd>
 
+<dt>
 Resource
-: Content restricted by an ACL.
+</dt>
+<dd>
+Content restricted by an ACL.
+</dd>
 
+<dt>
 Encrypted Resource
-: Content encrypted to a set of entities.
+</dt>
+<dd>
+Content encrypted to a set of entities.
+</dd>
+</dl>
 
 # Overview
 
