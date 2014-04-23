@@ -806,6 +806,25 @@ cannot tell if he or she has been revoked). This way, a misbehaving
 authentication may only (a) deny service or (b) fail to revoke access but (c)
 may not gain access to the resource.
 
+### Alternative Revocation
+
+Instead of letting the authentication agent generate "revocation ACLs", we can
+let the authentication agent update ACLs using proxy encryption.
+
+Currently, to revoke access to group G with key `Kg`, we create a new group G'
+with key `Kg'`. To allow authentication agents to update an ACL that use Kg to
+an ACL that uses Kg', the producer can generate a proxy encryption key that
+converts messages encrypted under Kg to a message encrypted under Kg'. This
+will let authentication agents replace superceeded group keys.
+
+Additionally, this proxy-encryption scheme will need to be able to mutate the
+encrypted resource keys (otherwise, consumers would just be able ot use their
+old keys).
+
+Finally, unlike the original ACLs, authentication agents will have to be
+responsible for signing ACLs instead of producers. This is because producers
+won't be online when the authentication agent makes these new updated ACLs.
+
 # Distribution
 
 This system needs some way to distribute entity keys. Given a "smart"
