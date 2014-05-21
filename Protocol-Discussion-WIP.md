@@ -74,7 +74,7 @@ The user (the person). Either the producer, consumer, or both.
 Entity
 </dt>
 <dd>
-Someone or a group of someones to which access is given.
+Someone or a group of someones to which access can be given.
 </dd>
 
 <dt>
@@ -134,28 +134,30 @@ This section gives a very broad overview of the protocol sans details.
 ### Friends
 
 To add a friend (consumer) to one's contacts, the producer creates a user
-entity by (a) generating a symmetric entity key for the new user entity and (b)
-giving this key to the friend.
+entity by (a) generating an asymmetric entity key pair for the new user entity
+and (b) giving this key pair to the friend (encrypted with the user's private
+key).
 
 ### Groups
 
-To make a group, the producer (a) generates a symmetric entity key for the new
-group entity and (b) encrypts this symmetric key to all of the member entities.
-The producer then distributes the encrypted key using the distribution system.
+To make a group, the producer (a) generates an asymmetric entity key pair for
+the new group entity and (b) encrypts this asymmetric key to all of the member
+entities.  The producer then distributes the encrypted key using the
+distribution system.
 
 ### ACLs
 
-To grant access to a piece of content, the producer generates a symmetric
-resource key, (anonymously) encrypts it with the key of the entity to be given
-access, and then gives both the encrypted and unencrypted resource keys to the
+To grant access to a piece of content, the producer generates a resource key,
+(anonymously) encrypts it with the key of the entity to be given access, and
+then gives both a copy of the encrypted and unencrypted resource key to the
 service.
 
 ### Authentication
 
-To check access, the service encrypts a challenge with the resource key and
-sends the challenge and the encrypted resource key to the consumer requesting
-access. The consumer must then decrypt the encrypted resource key and then use
-the resource key to decrypt and return the challenge.
+To check access, the service sends the encrypted resource key to the consumer
+requesting access.  The consumer must then decrypt the encrypted resource key
+and then return it to the service (we discuss security measures such as
+preventing MITM attacks below).
 
 ### Key Distribution
 
@@ -295,26 +297,34 @@ uploaded to the authentication agent for safe keeping. The intermediate data
 key is used instead of just turning the password into a key to allow the user
 to easily change his or her password.
 
+However, we may choose to have multiple `dataKey`s: one recoverable by the
+authentication agent and one not (the way Mozilla's new sync protocol does it).
+This way, users will be able to recover less private content at the cost of
+some security.
 
 ## Sign-up
 
 When signing up with an authentication agent, the user should generate a new
-asymmetric keypair called the sharedKeypair and share it with the
+asymmetric keypair called the agentKeypair and share it with the
 authentication agent. This keypair will be used in cases where the
 authentication agent needs to act on behalf of the user.
+
+TODO: Maybe we shouldn't share this agentKeypair. Instead, we could require
+that the producer get an agent certificate (signed by this keypair) every day.
+This would allow the agent to revoke the producer's key when compromised.
+Unfortunately, this would also give the authentication agent the ability to
+lock the producer out...
 
 ## Create ACL
 
 At any time, a service may request an ACL from the producer's user agent. When
-making this request, the service specifies whether it wants an asymmetric or
-symmetric ACL and provides a human readable description of the request. The
-producer's user agent may either return a NAK or an ACL of the requested form
-(asymmetric or symmetric).
+making this request, the service provides a human readable description of the
+request. The producer's user agent may either return a NAK or an ACL.
 
 To make the ACL itself, the producer's user agent contacts its authentication
 provider, chooses the members of the ACL, downloads the relevant entity keys,
-generates the necessary resource keys and then generate the ACL locally (in the
-user agent).
+generates a resource key and then constructs the ACL locally (in the user
+agent).
 
 ```
 Service         Publisher           Authentication Agent
@@ -328,14 +338,10 @@ Service         Publisher           Authentication Agent
 ### ACL Request
 
 ```python
-def createACLRequest(description, revocable=False, symmetric=True):
+def createACLRequest(description):
   return {
     "type": "ACL-Request",
-    "subtype": "symmetric" if symmetric else "asymmetric",
-    "description": description, # Human readable
-    # Request that the ACL be revocable. Useful for mutable resources. This is
-    # a (polite) request and may be ignored by the user.
-    "revocable": revocable
+    "description": description # Human readable
   }
 ```
 
@@ -353,51 +359,29 @@ authentication agent but should probably be based on previous ACL composition
 (make anonymous group entities from common pairs).
 
 Note: We could just stick with 1 entity per ACL however, allowing multiple
-entities per ACL could significantly limit the number of entities in the
+entities per ACL could significantly reduce the number of entities in the
 system.
 
 ```python
-def symmetricACL(producerKey, entity_ids):
+def generateACL(producerKey, entity_ids):
   resourceKey = generateSymmetricKey()
 
   return {
     "type": "ACL",
     "subtype": "symmetric",
     "serviceData": resourceKey,
-    # This is an optional field that specifies what key (asymmetric),
-    # revoke a entity's access to this resource. See Revocation.
-    "revocationKey": ID(sharedKeypair),
+    # The ID of the key that is allowed to reissue this ACL.
+    "agentKeypair": ID(agentKeypair),
     # Note: We could theoretically just use a symmetric key here:
-    "members": Encrypt(sharedKeypair.public, entity_ids),
+    "members": Encrypt(agentKeypair.public, entity_ids),
     "consumerData": Signed(producerKey.private, {
       "type": "ACL Challenge",
-      "subtype": "symmetric",
-      "revocationKey": ID(sharedKeypair),
+      "agentKeypair": ID(agentKeypair),
       "producer": producerID, # This will probably be something of the form producer@domain
       "data": makeTickets([lookupEntityKey(entity_id) for entity_id in entity_ids], resourceKey),
     })
   }
 
-
-def asymmetricACL(producerKey, entity_ids):
-  # Note, it might be possible to optimize this by using an intermediate
-  # symmetric key. (tickets(inter_key), encrypt(inter_key, big_public_key))
-  resourceKey = generateAsymmetricKey()
-
-  return {
-    "type": "ACL",
-    "subtype": "asymmetric",
-    "revocationKey": ID(sharedKeypair),
-    "members": Encrypt(sharedKeypair.public, entity_ids),
-    "serviceData": resourceKey.public,
-    "consumerData": Signed(producerKey.private, {
-      "type": "ACL Challenge",
-      "subtype": "asymmetric",
-      "revocationKey": ID(sharedKeypair),
-      "producer": producerID,
-      "data": makeTickets([lookupEntityKey(entity_id) for entity_id in entity_ids], resourceKey.private),
-    })
-  }
 
 
 def getEntitySecret(key):
@@ -428,10 +412,28 @@ def makeTickets(entityKeys, resourceKey):
   }
 ```
 
-## Regenerate ACL
+## Replace Resource Key
 
-TODO: A service must be able to ask a producer to regenerate ACLs periodically
-(especially in the case of server break-ins).
+In case of a break-in, the service will have to ask the authentication agent to
+mutate the resource key and issue a new ACL (this time signed by the
+agentKeypair instead of the producerKey). We should be able to implement some
+scheme where the service can pass the ACL to the authentication agent along
+with a re-randomization key and get back a re-randomized ACL signed by the
+agentKeypair.
+
+Unfortunately, this simple scheme will break if the authentication agent
+colludes with the party that broke into the service. If we only had one entity
+per ACL, we could just use blind signatures (and blind the re-randomization
+key). However, because we need to re-randomize multiple encrypted resource keys
+and then sign them into a single ACL, standard blind signature techniques won't
+work (AFAIK). Instead, we can have the service blind the re-randomization key,
+let the auth agent sign the blinded ACL and then have the service unblind the
+tickets. This will break the authentication service's signature on the ACL
+however, the service can encrypt the blinding key with the resource key and
+give this to the consumer so that the consumer can check the ACL's signature
+AFTER decrypting the resource key (by re-blinding the tickets).
+
+This is complicated. Hopefully we can come up with a better scheme.
 
 ## Encrypted Resource
 
@@ -454,14 +456,14 @@ def encryptedResource(producerKey, entityKeys, resource):
 ## Friend
 
 When a producer adds a consumer to his or her "friend list", the producer's
-user agent creates a new "user" entity (with a symmetric key). The user entity
-key will probably be encrypted with the consumer's public key and transfered to
-the consumer either via the distribution system (described later) or sent
-directly via a side channel (email etc.).
+user agent creates a new "user" entity (with an asymmetric key). The user
+entity key will probably be encrypted with the consumer's public key and
+transfered to the consumer either via the distribution system (described later)
+or sent directly via a side channel (email etc.).
 
-Assigning each user a user entity key (1) reduces this system's dependency on
-asymmetric encryption (making it easier to fix if quantum computing ever
-becomes a reality) and (2) simplifies ACL creation/group management.
+Assigning each user a user entity key helps to decouple the producer/consumer
+and lets them change out their keys independently. However, this may not be
+necessary.
 
 For further details, see the User Entity section.
 
@@ -506,7 +508,7 @@ def createNamedGroupRequest(group_name, members=[]):
 
 # User Agent
 def createNamedGroup(producerKey, group_name, members=[], supersedes=None):
-  secretKey = generateSymmetricKey()
+  secretKey = generateAsymmetricKey()
   entity_def = {
     "type": "Named Group",
       "name": group_name,
@@ -580,9 +582,8 @@ def addMembersToGroup(producerKey, group, members):
 
 To remove a member from a group entity, the group must be recreated without the
 member to be removed. While this will prevent the consumer from accessing newly
-created resources, he or she will, by default, retain access to past resources.
-To remove access, the user's access to a resource must be revoked on a resource
-by resource basis.
+created resources, he or she will retain access to old resources until their
+ACLs expire.
 
 
 ```
@@ -629,7 +630,7 @@ def createAnonymousGroupRequest(entity_ids):
 # User Agent
 def createAnonymousGroup(producerKey, members):
   group_id = generateEntityId()
-  secretKey = generateSymmetricKey()
+  secretKey = generateAsymmetricKey()
   group_def = {
     "type": "Anonymous Group",
     "members": member_ids,
@@ -666,7 +667,7 @@ Producer      Authentication Agent    Distribution System
 
 ```python
 def createUserEntity(name, consumerKey, consumerId):
-  secretKey = generateSymmetricKey()
+  secretKey = generateAsymmetricKey()
   user_def = {
     "type": "User",
     "name": name,
@@ -692,10 +693,12 @@ def createUserEntity(name, consumerKey, consumerId):
 Quick overview:
 
  1. The authentication agent generates a challenge and encrypts it with the
-    resourceKey.
+    resourceKey. This challange can generally be reused.
  2. The authentication agent sends the challenge and the ACL's consumerData
     block to the consumer.
- 3. The consumer checks the signature on the consumerData block. Otherwise, fail.
+ 3. The consumer checks the signature on the consumerData block (it must either
+    be signed by the producer or the producer's authentication agent).
+    Otherwise, fail.
  4. The consumer tries to decrypt the attached tickets to retrieve the
     resourceKey. If that fails, the consumer updates his or her entity keys and
     tries again. If it still fails, the consumer fails.
@@ -777,39 +780,11 @@ def decryptTickets(producerId, ticketData):
 
 ## Revocation
 
-For a consumer's access to a resource to be revoked, the following conditions must be met:
-
-  1. The resource must be revocable.
-  2. The service must ask the authentication agent for an updated ACL.
-  3. A member must have been removed from one of the entities.
-
-If these conditions are met, the authentication agent will issue a revocation
-ACL that includes the updated entities. This ACL is created by the
-authentication agent itself (without producer intervention) and must be signed
-with the ACL's `revocationKey`.
-
-```python
-def createRevocationACL(acl):
-  assert acl["revocationKey"] == ID(sharedKeypair)
-
-  if acl["subtype"] == "symmetric":
-    return symmetricACL(sharedKeypair, Decrypt(sharedKeypair.private, acl["members"]))
-  else:
-    return asymmetricACL(sharedKeypair, Decrypt(sharedKeypair.private, acl["members"]))
-
-```
-
-When a consumer then requests a resource protected by both a normal ACL and a
-revocation ACL, the consumer MUST authenticate against the revocation ACL
-*first* and the normal ACL *second* (so that a consumer with no prior knowledge
-cannot tell if he or she has been revoked). This way, a misbehaving
-authentication may only (a) deny service or (b) fail to revoke access but (c)
-may not gain access to the resource.
-
-### Alternative Revocation
-
-Instead of letting the authentication agent generate "revocation ACLs", we can
-let the authentication agent update ACLs using proxy encryption.
+To "rekey" an ACL (replace an ACL), the authentication agent uses proxy
+encryption to re-encrypt the resource keys with updated entity keys. Basically,
+we'll use the "Replace Resource Key" method noted above but, when
+re-randomizing the resource keys, we'll also swap out the entity keys using
+proxy encrypiton.
 
 Currently, to revoke access to group G with key `Kg`, we create a new group G'
 with key `Kg'`. To allow authentication agents to update an ACL that use Kg to
