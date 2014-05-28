@@ -14,117 +14,70 @@ without (overly) trusting or relying on third parties.
 There are five parties in this system:
 
 <dl>
-<dt>
-Authentication Agent
-</dt>
-<dd>
-The agent responsible for managing a producer's "friends list" and revoking access.
-</dd>
 
-<dt>
-Distribution System
-</dt>
-<dd>
-The subsystem responsible for distributing keys/other encrypted resources.
-This might be the same service as the authentication agent.
-<dd>
+<dt> Authentication Agent </dt>
+<dd> The agent responsible for managing a producer's "friends list" and revoking access.  </dd>
 
-<dt>
-Producer
-</dt>
-<dd>
-The producer is the user uploading and assigning access to a resource.
-</dd>
+<dt> Distribution System </dt>
+<dd> The subsystem responsible for distributing keys/other encrypted resources.  This might be the same service as the authentication agent.  <dd>
 
-<dt>
-Consumer
-</dt>
-<dd>
-The consumer is the user accessing a resource.
-</dd>
+<dt> Producer </dt>
+<dd> The producer is the user uploading and assigning access to a resource.  </dd>
 
-<dt>
-Service
-</dt>
-<dd>
-The service is the service using DRACL to control access to its content.
-</dd>
+<dt> Consumer </dt>
+<dd> The consumer is the user accessing a resource.  </dd>
+
+<dt> Service </dt>
+<dd> The service is the service using DRACL to control access to its content.  </dd>
+
+</dl>
+
+## Components
+
+<dl>
+
+<dt> Entity </dt>
+<dd> Someone or a group of someones to which access can be given.  </dd>
+<dt> Group Entity </dt>
+<dd> A specific type of entity that contains other entities.  </dd>
+
+<dt> Named Group Entity </dt>
+<dd> A (named) group of other entities that share access to a common entity key.  </dd>
+
+<dt> Anonymous Group Entity </dt>
+<dd> A (unnamed) group of other entities that share access to a common entity key.  </dd>
+
+<dt> User Entity </dt>
+<dd> An entity that contains exactly one consumer.  </dd>
+
+<dt> Entity Keypair </dt>
+<dd> An entity's asymmetric keypair. Only members of the associated entity (and the entity's producer) should know this keypair. This keypair is used to access resources. </dd>
+
+<dt> ACL </dt>
+<dd> An object that can be used to check access to a resource.  </dd>
+
+<dt> Resource </dt>
+<dd> Content restricted by an ACL.  </dd>
+
+<dt> Encrypted Resource </dt>
+<dd> Content encrypted to a set of entities.  </dd>
+
+<dt> User Keypair </dt>
+<dd> This is the keypair that identifies each producer/consumer. On the
+     producer side, this is used to both sign ACLs and accept "friend requests"
+     (decrypt the user's entity key, keep reading).
 </dl>
 
 ## Other
 
-Additionally, we define the following terms:
-
 <dl>
-<dt>
-User Agent
-</dt>
-<dd>
-The browser acting on behalf of a user.
-</dd>
 
-<dt>
-User
-</dt>
-<dd>
-The user (the person). Either the producer, consumer, or both.
-</dd>
+<dt> User Agent </dt>
+<dd> The browser acting on behalf of a user.  </dd>
 
-<dt>
-Entity
-</dt>
-<dd>
-Someone or a group of someones to which access can be given.
-</dd>
+<dt> User </dt>
+<dd> The user (the person). Either the producer, consumer, or both.  </dd>
 
-<dt>
-Group Entity
-</dt>
-<dd>
-A specific type of entity that contains other entities.
-</dd>
-
-<dt>
-Named Group Entity
-</dt>
-<dd>
-A (named) group of other entities that share access to a common entity key.
-</dd>
-
-<dt>
-Anonymous Group Entity
-</dt>
-<dd>
-A (unnamed) group of other entities that share access to a common entity key.
-</dd>
-
-<dt>
-User Entity
-</dt>
-<dd>
-An entity that contains exactly one consumer.
-</dd>
-
-<dt>
-ACL
-</dt>
-<dd>
-An object that can be used to check access to a resource.
-</dd>
-
-<dt>
-Resource
-</dt>
-<dd>
-Content restricted by an ACL.
-</dd>
-
-<dt>
-Encrypted Resource
-</dt>
-<dd>
-Content encrypted to a set of entities.
-</dd>
 </dl>
 
 # Overview
@@ -270,13 +223,13 @@ access.
 
 In code blocks:
 
- 1. `Encrypt(a, b)` encrypts `b` with key `a`.
+ 1. `Encrypt(a, b)` encrypts `b` with key `a` (randomized/authenticated).
  2. `Signed(a, b)` returns a `b` signed with `a`.
  3. `Decrypt(a, b)` decrypts `b` with key `a`.
- 4. `AnonEncrypt(a, b)` is the same as `Encrypt(a, b)` but the result is
-    anonymous.
- 5. `AnonDecrypt(a, b)` is the same as `Decrypt(a, b)` but it reverses
-    `AnonEncrypt(a, b)`
+ 4. `UnauthEncrypt(a, b)` is the same as `Encrypt(a, b)` but the result is
+    anonymous and unauthenticated.
+ 5. `UnauthDecrypt(a, b)` is the same as `Decrypt(a, b)` but it reverses
+    `UnauthEncrypt(a, b)`
 
 Additionally, all encryption is assumed to be randomized and authenticated.
 
@@ -295,7 +248,9 @@ keys on behalf of the user without allowing it to masquerade as the user. This
 dataKey should, in turn, be encrypted with a password chosen by the user and
 uploaded to the authentication agent for safe keeping. The intermediate data
 key is used instead of just turning the password into a key to allow the user
-to easily change his or her password.
+to easily change his or her password. To turn the user's password into an
+encryption key, it'll need to be stretched using standard key stretching
+mechanisms (someone else's problem).
 
 However, we may choose to have multiple `dataKey`s: one recoverable by the
 authentication agent and one not (the way Mozilla's new sync protocol does it).
@@ -337,13 +292,30 @@ Service         Publisher           Authentication Agent
 
 ### ACL Request
 
+An ACL request actually requests multiple ACL's: one per permission. If no
+permissions are specified, the "default" permission is assumed.
+
 ```python
 def createACLRequest(description):
   return {
     "type": "ACL-Request",
-    "description": description # Human readable
+    "description": description, # Human readable
+    "permissions": [
+      {
+        "name": "my_perm",
+        "description": "My Description"
+      }
+    ] # An optional set of permissions.
   }
 ```
+
+#### Special Permissions
+
+* default: The default permission for a single ACL request.
+* owner: The owner of the resource. The authentication agent should fill in the
+  producer by default.
+* account: An account resource. The authentication agent shouldn't show the
+  standard ACL creation dialog but should show an account creation dialog.
 
 ### ACL
 
@@ -372,7 +344,6 @@ def generateACL(producerKey, entity_ids):
     "serviceData": resourceKey,
     # The ID of the key that is allowed to reissue this ACL.
     "agentKeypair": ID(agentKeypair),
-    # Note: We could theoretically just use a symmetric key here:
     "members": Encrypt(agentKeypair.public, entity_ids),
     "consumerData": Signed(producerKey.private, {
       "type": "ACL Challenge",
@@ -385,11 +356,13 @@ def generateACL(producerKey, entity_ids):
 
 
 def getEntitySecret(key):
-  # Returns some shared secret for the entity. Here, I just return SHA256(privateKey)
-  return SHA256(key.private)
+  # Returns some shared secret for the entity.
+  # This secret should not be derived from the key itself. Learning this
+  # secret should not compromise the key!
+  return key.secretId
 
 def makeTickets(entityKeys, resourceKey):
-  ticketSet = [AnonEncrypt(entityKey, resourceKey) for k in entityKeys)]
+  ticketSet = [UnauthEncrypt(entityKey, resourceKey) for k in entityKeys)]
 
 
   # The tags are an optimization. As the tickets will be encrypted
@@ -412,14 +385,15 @@ def makeTickets(entityKeys, resourceKey):
   }
 ```
 
+One of these will be generated per permission specified.
+
 ## Replace Resource Key
 
 In case of a break-in, the service will have to ask the authentication agent to
-mutate the resource key and issue a new ACL (this time signed by the
-agentKeypair instead of the producerKey). We should be able to implement some
-scheme where the service can pass the ACL to the authentication agent along
-with a re-randomization key and get back a re-randomized ACL signed by the
-agentKeypair.
+issue a new ACLS (this time signed by the agentKeypair instead of the
+producerKey). We should be able to implement some scheme where the service can
+pass the ACL to the authentication agent along with a re-randomization key and
+get back a re-randomized ACL signed by the agentKeypair.
 
 Unfortunately, this simple scheme will break if the authentication agent
 colludes with the party that broke into the service. If we only had one entity
@@ -692,23 +666,22 @@ def createUserEntity(name, consumerKey, consumerId):
 
 Quick overview:
 
- 1. The authentication agent generates a challenge and encrypts it with the
-    resourceKey. This challange can generally be reused.
- 2. The authentication agent sends the challenge and the ACL's consumerData
-    block to the consumer.
- 3. The consumer checks the signature on the consumerData block (it must either
-    be signed by the producer or the producer's authentication agent).
-    Otherwise, fail.
- 4. The consumer tries to decrypt the attached tickets to retrieve the
-    resourceKey. If that fails, the consumer updates his or her entity keys and
-    tries again. If it still fails, the consumer fails.
- 5. The consumer decrypts the challenge.
- 6. The consumer checks the challenge condition expression. If it fails, the consumer should fail.
- 7. The consumer returns the contained secret token to the service.
+ 1. The authentication agent sends the ACL's consumerData block to the
+    consumer's user agent.
+ 2. The consumer's user agent checks the signature on the consumerData block
+    (it must either be signed by the producer or the producer's authentication
+    agent). Otherwise, fail.
+ 3. The consumer's user agent tries to decrypt the attached tickets to retrieve
+    the resourceKey. If that fails, the consumer's user agent tries to fetch
+    new entity keys and tries again. If it still fails, the consumer fails.
+ 4. The consumer's user agent proves to the service (using a MITM resistant
+    zero knowledge proof) that it knows the resourceKey.
 
-Note: All failures must be identical. The service (or someone impersinating the
+Note: All failures must be identical. The service (or someone impersonating the
 service) should never know why a consumer failed.
 
+Also Note: If the consumer doesn't know a valid group key in the ACL, it should
+be unable to determine if it has correctly decrypted the resourceKey.
 
 ```
 Service               Producer      Authentication Agent    Distribution System
@@ -722,31 +695,8 @@ Service               Producer      Authentication Agent    Distribution System
    |                     |<----------(New Keys)---------------------|
    |                     |--(Cache Keys)------>|                    |
    |           <Try with new keys>             |                    |
-   |           <Check conditions>              |                    |
    |<--(Ticket)----------|                     |                    |
    |---(Resource)------->|                     |                    |
-```
-
-### Challenge
-
-A challenge must consist of both a secret token and a condition:
-
-```python
-{
-  "token": mySecret,
-  "condition": (...)
-}
-```
-
-The token can be any secret defined by the service.
-
-The condition expression is used to prevent man in the middle attacks. It is a
-boolean expression that can contain arbitrary assertions. If an assertion is
-not understood by the consumer, it is treated as false.
-
-For example, a condition might be:
-```
-  (expires "some-datetime") && (domain "my-service.com") && (ssl "true")
 ```
 
 ### Decrypting Tickets
@@ -774,7 +724,7 @@ def decryptTickets(producerId, ticketData):
   for entityKey in entityKeysForProducer(producerId):
     tag = SHA256(baseTag, getEntitySecret(entityKey))
     if tag in tagMap:
-      return AnonDecrypt(entityKey, tagMap[tag])
+      return UnauthDecrypt(entityKey, tagMap[tag])
 ```
 
 
@@ -784,21 +734,64 @@ To "rekey" an ACL (replace an ACL), the authentication agent uses proxy
 encryption to re-encrypt the resource keys with updated entity keys. Basically,
 we'll use the "Replace Resource Key" method noted above but, when
 re-randomizing the resource keys, we'll also swap out the entity keys using
-proxy encrypiton.
+proxy encryption.
 
 Currently, to revoke access to group G with key `Kg`, we create a new group G'
 with key `Kg'`. To allow authentication agents to update an ACL that use Kg to
-an ACL that uses Kg', the producer can generate a proxy encryption key that
+an ACL that uses Kg', the producer must generate a proxy encryption key that
 converts messages encrypted under Kg to a message encrypted under Kg'. This
-will let authentication agents replace superceeded group keys.
+will let authentication agents replace superseded group keys.
 
 Additionally, this proxy-encryption scheme will need to be able to mutate the
-encrypted resource keys (otherwise, consumers would just be able ot use their
-old keys).
+encrypted resource keys (otherwise, consumers would just be able to use previously  
+).
 
 Finally, unlike the original ACLs, authentication agents will have to be
 responsible for signing ACLs instead of producers. This is because producers
 won't be online when the authentication agent makes these new updated ACLs.
+
+# Effects Of A Compromise
+
+This section discusses the effects of various possible compromises.
+
+## Service
+
+If the service is compromised, its current ACLs will be rendered unusable
+because the attacker will know the resourceKeys. To get new ACLs, the service
+will have to ask expire all current ACLs and as the authentication agent to
+refresh them (re-randomize the resourceKey). It can do this as needed (on
+access) to avoid overloading the authentication agent.
+
+Unfortunately, a service compromise will also give the attacker enough
+information to try to brute force the entity keys. This can be mitigated by
+periodically rotating the entity keys.
+
+The effects of a service break-in could also be mitigated by never giving the
+service the resourceKey (theoretically, it can check whether or not the user
+has the resourceKey without ever knowing it but this could be really
+inefficient).
+
+## Authentication Agent
+
+The attacker would learn the members of all groups managed under this
+authentication agent. Additionally, the attacker would get an encrypted copy of
+all group keys stored on this authentication agent.
+
+If the break-in is discovered within a reasonable amount of time (where
+"reasonable" depends on the attacker's resources), entity keys can be re-issued
+and the system should remain secure.
+
+## Producer
+
+TODO
+
+## Consumer
+
+TODO
+
+## Combinations
+
+TODO
 
 # Distribution
 
@@ -900,7 +893,7 @@ However, this tells the service quite a bit.
 
 ### Preventing Resource->Group matching
 
-With this nieve system, users can match certificates to resources which means
+With this naive system, users can match certificates to resources which means
 that they can group resources by group (even if they don't know the name of the
 group).
 
@@ -948,4 +941,6 @@ resource accesses.  The authentication agent could hide this from the producer
 and the service could (maybe) obfuscate this information by testing if a
 consumer can access resources that the consumer doesn't explicitly request.
 
+# Brute forcing Protection
 
+This system has some brute forcing prevention. If an ACL is not replicable and 
