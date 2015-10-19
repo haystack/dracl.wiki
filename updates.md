@@ -58,5 +58,4 @@ Encrypt(
 * Ring Signature: Group membership isn't anonymous. Doesn't really give us
   anything over ACP anyways.
 * Group Signature: Same as ring signature.
-* Group keys: Can't revoke at a later point.
-
+* Group keys: Permanent. Would have to update ACLs to change.
