@@ -62,6 +62,108 @@ In practice, this means that all authentication should use asymmetric crypto.
 As a general rule, caching/reusing state tends to leak information. However, I
 can't quite formalize this observation.
 
+# Current Protocols
+
+## Trivial Protocol
+
+Give every consumer a secret `uᵢ`. Generate the ACL as follows:
+
+    s = GenSalt()
+    k = GenKey()
+    H = {Hash(s, uᵢ) ⊕ k ∀ uᵢ ∈ ACL}
+    v = Hash(k) // Used to check k
+    C = (s, H, v)
+    ACL = (C,σ(C)) 
+
+To prove membership in this ACL, the consumer:
+
+1. Verifies the signature.
+2. Computes `huᵢ = Hash(s, uᵢ)`.
+3. For all `hᵢ∈ H`, compute `kᵢ = hᵢ⊕ huᵢ` and finds the `kᵢ` where `Hash(kᵢ) ==
+   v`.
+4. Returns `kᵢ` (or proves knowledge there of).
+
+## Basic Bilinear Map Protocol
+
+This first protocol provides consumer privacy in the face of a malicious content
+host.
+
+### Setup
+
+Every day each consumer consumer gets...
+
+...a public component where t changes daily:
+
+    Cp = h^t, σ(h^t) // σ is a signature by the producer.
+
+...a secret component for each group `γᵢ` the consumer is a member of:
+
+    Cs = {g^tγᵢ}
+
+For each resource, the content host gets (both public).
+
+    // for all groups γᵢthat should be able to access the content.
+    Hg = {g^rγᵢ}
+    σ(Hg)
+    Hh = h^r
+
+### Protocol
+
+The consumer sends today's public component (`Cp`) to the content host.
+
+The content host checks the signature on the public component and verifies
+that it is valid today (proving that the credentials are valid today).
+
+The content host generates a random (or, more likely derives) `s` and computes
+
+    h^rs
+    kᵢ = e(g, h)^rsγᵢ // for all γᵢ
+    Ekᵢ = Enc(kᵢ, s) // encrypt s with each kᵢ
+
+The content sends all `Ekᵢ`, `h^rs`, and `Hg` (including the signature) to the
+consumer.
+
+The consumer checks the signature on `Hg`, computes its own set of `kᵢ`s using
+`h^rs` and the elements of `Cs`, decrypts one of the `Ekᵢ`s, then uses the
+decrypted `s`, `Hg`, and `Cs` to recompute all `kᵢ`s. It then uses these `kᵢ`s
+to decrypt the rest of the `Ekᵢ`s and verify that they all contain the same `s`.
+This prevents the content host from lying to the consumer by providing a partial
+challenge.
+
+The consumer then sends `s` back to the content host.
+
+## Polynomial Bilinear Map Protocol
+
+### Setup
+
+For each consumer, every day, the producer computes the consumer secret
+
+    // Example with 3 groups.
+    ax³ + bx² + cx + d = t*((x-γ1)(x-γ2)(x-γ3) + 1)
+    Cs = [g^a, g^b, g^c, g^d]
+
+The public component remains the same.
+
+
+For the content host, for each resource, the producer computes two public
+components:
+
+    // For each group γᵢ
+    // n is the maximum number of groups a consumer can be in per producer.
+    Hg = {[h^rγᵢⁿ, ..., h^rγᵢ³, h^rγᵢ², h^rγᵢ, h^r], ...}
+    σ(Hg)
+    Hh = g^r
+
+### Protocol
+
+First, the consumer sends the content host todays public component.
+
+The content host verifies the signature on the public component.
+
+The content host chooses some secret `s` and computes,
+
+TODO: ....
+
 # Been There, Done That
 
 ## Stupid Always Online Scheme
@@ -128,6 +230,4 @@ proves it knows the asymmetric secret key (by, e.g., signing some document).
    the producer must update all published ACLs that include that group.
 
 2. Users learn about the groups they are in.
-
-## Group Certificates
 
