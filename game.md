@@ -49,3 +49,9 @@ Frank wins the game if he wins more than half the rounds.
 
 In the above game, Frank can additionally violate the protocol.
 
+# Honest but curious client without collusion
+
+Bob can:
+
+1. obtain Alice's public key.
+2. obtain 
