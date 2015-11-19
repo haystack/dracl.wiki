@@ -84,11 +84,11 @@ The basic idea is to encrypt a resource key with every user's secret key.
 
 ### Setup
 
-Give every consumer a secret `uᵢ`. Generate the ACL as follows:
+Give every consumer a secret `u_i`. Generate the ACL as follows:
 
     s = GenSalt()
     k = GenKey()
-    H = {Hash(s, uᵢ) ⊕ k ∀ uᵢ ∈ ACL}
+    H = {Hash(s, u_i) ⊕ k ∀ u_i ∈ ACL}
     v = Hash(k) // Used to check k
     C = (s, H, v)
     ACL = (C,σ(C)) 
@@ -98,10 +98,10 @@ Give every consumer a secret `uᵢ`. Generate the ACL as follows:
 To prove membership in this ACL, the consumer:
 
 1. Verifies the signature.
-2. Computes `huᵢ = Hash(s, uᵢ)`.
-3. For all `hᵢ∈ H`, compute `kᵢ = hᵢ⊕ huᵢ` and finds the `kᵢ` where `Hash(kᵢ) ==
+2. Computes `hu_i = Hash(s, u_i)`.
+3. For all `h_i∈ H`, compute `k_i = h_i⊕ hu_i` and finds the `k_i` where `Hash(k_i) ==
    v`.
-4. Returns `kᵢ` (or proves knowledge there of).
+4. Returns `k_i` (or proves knowledge there of).
 
 ## Basic Bilinear Map Protocol
 
@@ -119,14 +119,14 @@ Every day each consumer consumer gets...
 
     Pk_t = h^t, σ(h^t) // σ is a signature by the producer.
 
-...a secret component for each group `γᵢ` the consumer is a member of:
+...a secret component for each group `γ_i` the consumer is a member of:
 
-    Sk_u = {g^tγᵢ}
+    Sk_u = {g^tγ_i}
 
 For each resource, the content host gets (all public).
 
-    // for all groups γᵢthat should be able to access the content.
-    Pk_r = {g^rγᵢ}
+    // for all groups γ_ithat should be able to access the content.
+    Pk_r = {g^rγ_i}
     σ(Pk_r)
     Sk_r = h^r
 
@@ -144,27 +144,27 @@ that it is valid today (proving that the credentials are valid today).
 The content host generates a random (or, more likely derives) `s` and, for each
 entry in `Pk_r`, computes
 
-    kᵢ = e(Pk_r, Pk_t^s) = e(g^rγᵢ, h^st) = e(g, h)^trsγᵢ
+    k_i = e(Pk_r, Pk_t^s) = e(g^rγ_i, h^st) = e(g, h)^trsγ_i
 
-Next, the content host uses each `kᵢ` to symmetrically encrypt `s` generating:
+Next, the content host uses each `k_i` to symmetrically encrypt `s` generating:
 
-    Chal = {SymmetricEncrypt(e(g, h)^trsγᵢ, s)}
+    Chal = {SymmetricEncrypt(e(g, h)^trsγ_i, s)}
 
 Finally, the content sends `Chal`, `Sk_r^s`, and `Pk_r` (including the signature) to the
 consumer.
 
 **Consumer**
 
-The consumer checks the signature on `Pk_r` and then computes computes `kᵢ`s for
+The consumer checks the signature on `Pk_r` and then computes computes `k_i`s for
 each element in `Sk_u`:
 
-    kᵢ = e(g^tγᵢ, Sk_r^s) = e(g, h)^trsγᵢ
+    k_i = e(g^tγ_i, Sk_r^s) = e(g, h)^trsγ_i
 
-Then, the consumer tries to decrypt each element in `Chal` with each `kᵢ` (we
+Then, the consumer tries to decrypt each element in `Chal` with each `k_i` (we
 can probably make this linear). If the consumer succeeds, it uses the decrypted
-`s`, `Pk_t`, and the elements in `Pk_r` to generate the real `kᵢ`s:
+`s`, `Pk_t`, and the elements in `Pk_r` to generate the real `k_i`s:
 
-    kᵢ = e(Pk_t^s, g^rγᵢ) = e(g, h)^tsrγᵢ
+    k_i = e(Pk_t^s, g^rγ_i) = e(g, h)^tsrγ_i
 
 It then uses these to decrypt the rest of the entries in `Chal` and verify that
 they contain `s`. This prevents the content host from lying to the consumer by
@@ -188,9 +188,9 @@ The day's public component (`Pk_t`) remains the same.
 For the content host, for each resource, the producer computes two public
 components:
 
-    // For each group γᵢ
+    // For each group γ_i
     // n is the maximum number of groups a consumer can be in per producer.
-    Pk_rh = {[h^rγᵢⁿ, ..., h^rγᵢ³, h^rγᵢ², h^rγᵢ, h^r], ...}
+    Pk_rh = {[h^rγ_iⁿ, ..., h^rγ_i³, h^rγ_i², h^rγ_i, h^r], ...}
     σ(Pk_r)
     Pk_rg = g^r
 
@@ -208,7 +208,7 @@ Next, the content host chooses some secret `s` and computes,
 
     K = e(Pk_rg^s, Pk_t) = e(g, h)^rst
     Chal = SymmetricEncrypt(K, s)
-    Pk_rh^s = {[h^rsγᵢⁿ, ..., h^rsγᵢ³, h^rsγᵢ², h^rsγᵢ, h^rs], ...}
+    Pk_rh^s = {[h^rsγ_iⁿ, ..., h^rsγ_i³, h^rsγ_i², h^rsγ_i, h^rs], ...}
 
 The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
     
@@ -216,10 +216,10 @@ The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
 
 For each element in `Pk_rh^s`, the consumer uses `Sk_u` to calculate:
 
-    K = e(h^rsγᵢ³, g^a)*e(h^rsγᵢ², g^b)*e(h^rsγᵢ¹, g^c)*e(h^rs, g^d)
-      = e(h, g)^rst*(aγᵢ³ + bγᵢ² + cγᵢ¹ + d)
+    K = e(h^rsγ_i³, g^a)*e(h^rsγ_i², g^b)*e(h^rsγ_i¹, g^c)*e(h^rs, g^d)
+      = e(h, g)^rst*(aγ_i³ + bγ_i² + cγ_i¹ + d)
 
-And try to decrypt `Chal`. If `γᵢ` is one of the user's group, the polynomial
+And try to decrypt `Chal`. If `γ_i` is one of the user's group, the polynomial
 should evaluate to 1 leaving `e(h, g)^rst`.
 
 Return `s` to the content host.
