@@ -121,12 +121,12 @@ Every day each consumer consumer gets...
 
 ...a secret component for each group `γ_i` the consumer is a member of:
 
-    Sk_u = {g^tγ_i}
+    Sk_u = {g^(t*γ_i)}
 
 For each resource, the content host gets (all public).
 
     // for all groups γ_ithat should be able to access the content.
-    Pk_r = {g^rγ_i}
+    Pk_r = {g^(r*γ_i)}
     σ(Pk_r)
     Sk_r = h^r
 
@@ -144,11 +144,11 @@ that it is valid today (proving that the credentials are valid today).
 The content host generates a random (or, more likely derives) `s` and, for each
 entry in `Pk_r`, computes
 
-    k_i = e(Pk_r, Pk_t^s) = e(g^rγ_i, h^st) = e(g, h)^trsγ_i
+    k_i = e(Pk_r, Pk_t^s) = e(g^(r*γ_i), h^(s*t)) = e(g, h)^(t*r*s*γ_i)
 
 Next, the content host uses each `k_i` to symmetrically encrypt `s` generating:
 
-    Chal = {SymmetricEncrypt(e(g, h)^trsγ_i, s)}
+    Chal = {SymmetricEncrypt(e(g, h)^(t*r*s*γ_i), s)}
 
 Finally, the content sends `Chal`, `Sk_r^s`, and `Pk_r` (including the signature) to the
 consumer.
@@ -158,13 +158,13 @@ consumer.
 The consumer checks the signature on `Pk_r` and then computes computes `k_i`s for
 each element in `Sk_u`:
 
-    k_i = e(g^tγ_i, Sk_r^s) = e(g, h)^trsγ_i
+    k_i = e(g^(t*γ_i), Sk_r^s) = e(g, h)^(t*r*s*γ_i)
 
 Then, the consumer tries to decrypt each element in `Chal` with each `k_i` (we
 can probably make this linear). If the consumer succeeds, it uses the decrypted
 `s`, `Pk_t`, and the elements in `Pk_r` to generate the real `k_i`s:
 
-    k_i = e(Pk_t^s, g^rγ_i) = e(g, h)^tsrγ_i
+    k_i = e(Pk_t^s, g^(r*γ_i)) = e(g, h)^(t*s*r*γ_i)
 
 It then uses these to decrypt the rest of the entries in `Chal` and verify that
 they contain `s`. This prevents the content host from lying to the consumer by
@@ -180,7 +180,7 @@ the content.
 For each consumer, every day, the producer computes the consumer secret
 
     // Example with 3 groups.
-    ax³ + bx² + cx + d = t*((x-γ1)(x-γ2)(x-γ3) + 1)
+    ax³ + bx² + cx + d = t*((x-γ_1)(x-γ_2)(x-γ_3) + 1)
     Sk_u = [g^a, g^b, g^c, g^d]
 
 The day's public component (`Pk_t`) remains the same.
@@ -190,7 +190,7 @@ components:
 
     // For each group γ_i
     // n is the maximum number of groups a consumer can be in per producer.
-    Pk_rh = {[h^rγ_iⁿ, ..., h^rγ_i³, h^rγ_i², h^rγ_i, h^r], ...}
+    Pk_rh = {[h^(r*γ_iⁿ), ..., h^(r*γ_i³), h^(r*γ_i²), h^(r*γ_i), h^r], ...}
     σ(Pk_r)
     Pk_rg = g^r
 
@@ -206,9 +206,9 @@ Then, the content host verifies the signature on `Pk_t`.
 
 Next, the content host chooses some secret `s` and computes,
 
-    K = e(Pk_rg^s, Pk_t) = e(g, h)^rst
+    K = e(Pk_rg^s, Pk_t) = e(g, h)^(r*s*t)
     Chal = SymmetricEncrypt(K, s)
-    Pk_rh^s = {[h^rsγ_iⁿ, ..., h^rsγ_i³, h^rsγ_i², h^rsγ_i, h^rs], ...}
+    Pk_rh^s = {[h^(r*s*γ_iⁿ), ..., h^(r*s*γ_i³), h^(r*s*γ_i²), h^(r*s*γ_i), h^(r*s)], ...}
 
 The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
     
@@ -216,11 +216,11 @@ The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
 
 For each element in `Pk_rh^s`, the consumer uses `Sk_u` to calculate:
 
-    K = e(h^rsγ_i³, g^a)*e(h^rsγ_i², g^b)*e(h^rsγ_i¹, g^c)*e(h^rs, g^d)
-      = e(h, g)^rst*(aγ_i³ + bγ_i² + cγ_i¹ + d)
+    K = e(h^(r*s*γ_i³), g^a)*e(h^(r*s*γ_i²), g^b)*e(h^(r*s*γ_i¹), g^c)*e(h^(r*s), g^d)
+      = e(h, g)^(r*s*t*(a*γ_i³ + b*γ_i² + c*γ_i¹ + d))
 
 And try to decrypt `Chal`. If `γ_i` is one of the user's group, the polynomial
-should evaluate to 1 leaving `e(h, g)^rst`.
+should evaluate to 1 leaving `e(h, g)^(r*s*t)`.
 
 Return `s` to the content host.
 
