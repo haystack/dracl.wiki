@@ -28,6 +28,12 @@ Encrypt(
 * Bootstrap off of keybase? Or google's end-to-end:
   https://github.com/google/end-to-end/wiki/Key-Distribution?
 
+* How would I do this with openauth? How many openauth servers would I need?
+
+* Replace ACP with xoring + hashing + signing.
+
+* Randomize ACP order!
+
 # Questions
 
 * One of the jobs of an AP is to distribute entity keys. How should an AP
@@ -40,17 +46,11 @@ Encrypt(
   * Respond with `encrypted(no key)` (allows users to verify that NO content has
     been shared with them)?
 
-# Rules
-
-* Any time you share discrete secret state with another user, you can do some
-  statistical analysis to determine if that user can access a piece of content.
-* If we use symmetric crypto, a server compromise shits on us.
-* Persistent state tradeoff:
-  * randomize: hides info, better for producer, identifies user
-  * deterministic: better for user, leaks info to user.
-  * Cache = efficient, regen = private.
-
 # Been there, done that.
+
+**DOCUMENT THIS NOW**
+
+Unpack, explain.
 
 * IBE: We could give every member of a group a `(gid, date)` group key but these
   could be used to track group members. Might as well just certify temporary
@@ -59,3 +59,5 @@ Encrypt(
   anything over ACP anyways.
 * Group Signature: Same as ring signature.
 * Group keys: Permanent. Would have to update ACLs to change.
+* Per service group lists: makes fingerprinting way to easy.
+* Explain stupid kerberos scheme. Security issues.
