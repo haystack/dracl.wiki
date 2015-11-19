@@ -27,8 +27,15 @@ following rules:
 
 * The content host should be stateless with respect to authentication. The
   consumer should be responsible for storing any intermediate state.
-* Authentication should complete in one round trips (challenge, response). That
-  is, two steps and two function calls.
+* Authentication should complete in one round trip (challenge, response). That
+  is, two steps and two function calls. We can do multiple round trips if
+  necessary but we need to make sure the API is very small.
+
+### Proposed Multi-Round Trip API
+
+Define one function, `dracl_step: input -> Allow|Deny|Error|Continue(output)`. If
+`dracl_step` outputs continue, the output should be sent to the client and the
+protocol run again. Basically, this is a black box state machine.
 
 ## Privacy/Security
 
@@ -49,6 +56,13 @@ access each resource (for example, messages often address the readers by name),
 it can categorize users by the resources they can access. By transitivity, it
 can categorize users by the state it needed to authenticate.
 
+If a content host can verify a user using partial information, it can
+fingerprint the user by learning which piece of information it needed to use to
+authenticate the user.
+
+If a consumer can verify against a partial ACLs, the consumer can collude with
+another consumer to learn about group composition.
+
 ## Content hosts should not store secret state
 
 If a content host stores secret state, this state will have to be replaced on
@@ -66,6 +80,10 @@ can't quite formalize this observation.
 
 ## Trivial Protocol
 
+The basic idea is to encrypt a resource key with every user's secret key.
+
+### Setup
+
 Give every consumer a secret `uᵢ`. Generate the ACL as follows:
 
     s = GenSalt()
@@ -74,6 +92,8 @@ Give every consumer a secret `uᵢ`. Generate the ACL as follows:
     v = Hash(k) // Used to check k
     C = (s, H, v)
     ACL = (C,σ(C)) 
+
+### Protocol
 
 To prove membership in this ACL, the consumer:
 
@@ -88,49 +108,70 @@ To prove membership in this ACL, the consumer:
 This first protocol provides consumer privacy in the face of a malicious content
 host.
 
+Vinod: This is an improved version of the basic bilinear map protocol that we
+discussed that works in the face of a malicious content server.
+
 ### Setup
 
 Every day each consumer consumer gets...
 
-...a public component where t changes daily:
+...a public component where `t` changes daily:
 
-    Cp = h^t, σ(h^t) // σ is a signature by the producer.
+    Pk_t = h^t, σ(h^t) // σ is a signature by the producer.
 
 ...a secret component for each group `γᵢ` the consumer is a member of:
 
-    Cs = {g^tγᵢ}
+    Sk_u = {g^tγᵢ}
 
-For each resource, the content host gets (both public).
+For each resource, the content host gets (all public).
 
     // for all groups γᵢthat should be able to access the content.
-    Hg = {g^rγᵢ}
-    σ(Hg)
-    Hh = h^r
+    Pk_r = {g^rγᵢ}
+    σ(Pk_r)
+    Sk_r = h^r
 
 ### Protocol
 
-The consumer sends today's public component (`Cp`) to the content host.
+**Consumer**
+
+First, the consumer sends today's public component (`Pk_t`) to the content host.
+
+**Content Host**
 
 The content host checks the signature on the public component and verifies
 that it is valid today (proving that the credentials are valid today).
 
-The content host generates a random (or, more likely derives) `s` and computes
+The content host generates a random (or, more likely derives) `s` and, for each
+entry in `Pk_r`, computes
 
-    h^rs
-    kᵢ = e(g, h)^rsγᵢ // for all γᵢ
-    Ekᵢ = Enc(kᵢ, s) // encrypt s with each kᵢ
+    kᵢ = e(Pk_r, Pk_t^s) = e(g^rγᵢ, h^st) = e(g, h)^trsγᵢ
 
-The content sends all `Ekᵢ`, `h^rs`, and `Hg` (including the signature) to the
+Next, the content host uses each `kᵢ` to symmetrically encrypt `s` generating:
+
+    Chal = {SymmetricEncrypt(e(g, h)^trsγᵢ, s)}
+
+Finally, the content sends `Chal`, `Sk_r^s`, and `Pk_r` (including the signature) to the
 consumer.
 
-The consumer checks the signature on `Hg`, computes its own set of `kᵢ`s using
-`h^rs` and the elements of `Cs`, decrypts one of the `Ekᵢ`s, then uses the
-decrypted `s`, `Hg`, and `Cs` to recompute all `kᵢ`s. It then uses these `kᵢ`s
-to decrypt the rest of the `Ekᵢ`s and verify that they all contain the same `s`.
-This prevents the content host from lying to the consumer by providing a partial
-challenge.
+**Consumer**
 
-The consumer then sends `s` back to the content host.
+The consumer checks the signature on `Pk_r` and then computes computes `kᵢ`s for
+each element in `Sk_u`:
+
+    kᵢ = e(g^tγᵢ, Sk_r^s) = e(g, h)^trsγᵢ
+
+Then, the consumer tries to decrypt each element in `Chal` with each `kᵢ` (we
+can probably make this linear). If the consumer succeeds, it uses the decrypted
+`s`, `Pk_t`, and the elements in `Pk_r` to generate the real `kᵢ`s:
+
+    kᵢ = e(Pk_t^s, g^rγᵢ) = e(g, h)^tsrγᵢ
+
+It then uses these to decrypt the rest of the entries in `Chal` and verify that
+they contain `s`. This prevents the content host from lying to the consumer by
+providing a partial challenge.
+
+Finally, the consumer then sends `s` back to the content host to gain access to
+the content.
 
 ## Polynomial Bilinear Map Protocol
 
@@ -140,29 +181,48 @@ For each consumer, every day, the producer computes the consumer secret
 
     // Example with 3 groups.
     ax³ + bx² + cx + d = t*((x-γ1)(x-γ2)(x-γ3) + 1)
-    Cs = [g^a, g^b, g^c, g^d]
+    Sk_u = [g^a, g^b, g^c, g^d]
 
-The public component remains the same.
-
+The day's public component (`Pk_t`) remains the same.
 
 For the content host, for each resource, the producer computes two public
 components:
 
     // For each group γᵢ
     // n is the maximum number of groups a consumer can be in per producer.
-    Hg = {[h^rγᵢⁿ, ..., h^rγᵢ³, h^rγᵢ², h^rγᵢ, h^r], ...}
-    σ(Hg)
-    Hh = g^r
+    Pk_rh = {[h^rγᵢⁿ, ..., h^rγᵢ³, h^rγᵢ², h^rγᵢ, h^r], ...}
+    σ(Pk_r)
+    Pk_rg = g^r
 
 ### Protocol
 
-First, the consumer sends the content host todays public component.
+**Consumer**
 
-The content host verifies the signature on the public component.
+First, the consumer sends `Pk_t` to the content host.
 
-The content host chooses some secret `s` and computes,
+**Content Host**
 
-TODO: ....
+Then, the content host verifies the signature on `Pk_t`.
+
+Next, the content host chooses some secret `s` and computes,
+
+    K = e(Pk_rg^s, Pk_t) = e(g, h)^rst
+    Chal = SymmetricEncrypt(K, s)
+    Pk_rh^s = {[h^rsγᵢⁿ, ..., h^rsγᵢ³, h^rsγᵢ², h^rsγᵢ, h^rs], ...}
+
+The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
+    
+**Consumer**
+
+For each element in `Pk_rh^s`, the consumer uses `Sk_u` to calculate:
+
+    K = e(h^rsγᵢ³, g^a)*e(h^rsγᵢ², g^b)*e(h^rsγᵢ¹, g^c)*e(h^rs, g^d)
+      = e(h, g)^rst*(aγᵢ³ + bγᵢ² + cγᵢ¹ + d)
+
+And try to decrypt `Chal`. If `γᵢ` is one of the user's group, the polynomial
+should evaluate to 1 leaving `e(h, g)^rst`.
+
+Return `s` to the content host.
 
 # Been There, Done That
 
