@@ -51,7 +51,12 @@ In the above game, Frank can additionally violate the protocol.
 
 # Honest but curious client without collusion
 
-Bob can:
+TODO
 
-1. obtain Alice's public key.
-2. obtain 
+# Malicious client without collusion
+
+TODO
+
+# Malicious client with collusion
+
+TODO
