@@ -175,24 +175,45 @@ the content.
 
 ## Polynomial Bilinear Map Protocol
 
+This protocol should prevent consumers from learning anything about the groups
+they are in unless they collude. Yes, I understand that this guarantee is a bit
+vague. I'm working on it.
+
+Unfortunately, this protocol limits how many groups a consumer can be in
+per-producer.
+
 ### Setup
+
+First, define some maximum number of groups a consumer can be in (`n`). Then,
+pick a set of n + 2 primes. Finally, generate permutations of `g` and `h` as
+follows:
+
+    g_i = g^prod(p[j] ∀ 0 ≤ j < n + 2 : j != i)
+    h_i = g^prod(p[i])
+    q = prod(p[i] ∀ 0 ≤ i < n + 2)
+
+This means that all `e(g_i, h_i) = e(g, h)^q`. This ensures that an attacker
+can't pair some `g_i` with the wrong `h_i` and get anything useful back. Note: I
+assume there is a better way to do this...
 
 For each consumer, every day, the producer computes the consumer secret
 
     // Example with 3 groups.
     ax³ + bx² + cx + d = t*((x-γ_1)(x-γ_2)(x-γ_3) + 1)
-    Sk_u = [g^a, g^b, g^c, g^d]
+    Sk_u = [g_3^a, g_2^b, g_1^c, g_0^d]
 
-The day's public component (`Pk_t`) remains the same.
+The day's public component (`Pk_t`) is:
+
+    Pk_t = h_{n+1}^t, σ(h_{n+1}^t) // σ is a signature by the producer.
 
 For the content host, for each resource, the producer computes two public
 components:
 
     // For each group γ_i
     // n is the maximum number of groups a consumer can be in per producer.
-    Pk_rh = {[h^(r*γ_iⁿ), ..., h^(r*γ_i³), h^(r*γ_i²), h^(r*γ_i), h^r], ...}
+    Pk_rh = {[h_n^(r*γ_iⁿ), ..., h_3^(r*γ_i³), h_2^(r*γ_i²), h_1^(r*γ_i), h_0^r], ...}
     σ(Pk_r)
-    Pk_rg = g^r
+    Pk_rg = g_{n+1}^r
 
 ### Protocol
 
@@ -206,9 +227,9 @@ Then, the content host verifies the signature on `Pk_t`.
 
 Next, the content host chooses some secret `s` and computes,
 
-    K = e(Pk_rg^s, Pk_t) = e(g, h)^(r*s*t)
+    K = e(Pk_rg^s, Pk_t) = e(g, h)^(q*r*s*t)
     Chal = SymmetricEncrypt(K, s)
-    Pk_rh^s = {[h^(r*s*γ_iⁿ), ..., h^(r*s*γ_i³), h^(r*s*γ_i²), h^(r*s*γ_i), h^(r*s)], ...}
+    Pk_rh^s = {[h_n^(r*s*γ_iⁿ), ..., h_3^(r*s*γ_i³), h_2^(r*s*γ_i²), h_1^(r*s*γ_i), h_0^(r*s)], ...}
 
 The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
     
@@ -216,13 +237,18 @@ The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
 
 For each element in `Pk_rh^s`, the consumer uses `Sk_u` to calculate:
 
-    K = e(h^(r*s*γ_i³), g^a)*e(h^(r*s*γ_i²), g^b)*e(h^(r*s*γ_i¹), g^c)*e(h^(r*s), g^d)
-      = e(h, g)^(r*s*t*(a*γ_i³ + b*γ_i² + c*γ_i¹ + d))
+    K = e(h_3^(r*s*γ_i³), g_3^a)*e(h_2^(r*s*γ_i²), g_2^b)*e(h_1^(r*s*γ_i¹), g_1^c)*e(h_0^(r*s), g_0^d)
+      = e(h, g)^(q*r*s*t*(a*γ_i³ + b*γ_i² + c*γ_i¹ + d))
 
 And try to decrypt `Chal`. If `γ_i` is one of the user's group, the polynomial
-should evaluate to 1 leaving `e(h, g)^(r*s*t)`.
+should evaluate to 1 leaving `e(h, g)^(q*r*s*t)`.
 
 Return `s` to the content host.
+
+### Extension
+
+We should probably include a randomly generated "group" in each consumer secret
+but this is mostly gut feeling.
 
 # Been There, Done That
 
