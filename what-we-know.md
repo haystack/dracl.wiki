@@ -47,6 +47,10 @@ protocol run again. Basically, this is a black box state machine.
 
 # Pitfalls
 
+## Unavoidable
+
+TODO
+
 ## Authenticating with partial state reveals groups (over time)
 
 If a consumer can authenticate with part of its state, it can categorize
@@ -95,6 +99,10 @@ Give every consumer a secret `u_i`. Generate the ACL as follows:
 
 ### Protocol
 
+To prove membership in this ACL, the consumer:
+
+1. Verifies the signature.
+2. Computes `hu_i = Hash(s, u_i)`.
 To prove membership in this ACL, the consumer:
 
 1. Verifies the signature.
@@ -185,16 +193,16 @@ per-producer.
 ### Setup
 
 First, define some maximum number of groups a consumer can be in (`n`). Then,
-pick a set of n + 2 primes. Finally, generate permutations of `g` and `h` as
-follows:
+pick a set of `n + 2` numbers (`p`). Finally, generate permutations of `g` and
+`h` as follows:
 
-    g_i = g^prod(p[j] ∀ 0 ≤ j < n + 2 : j != i)
-    h_i = g^prod(p[i])
-    q = prod(p[i] ∀ 0 ≤ i < n + 2)
+    g_i = g^p_i // forall 0 ≤ i ≤ n
+    h_i = g^(1/p_i) // forall 0 ≤ i ≤ n
+    g_t = g^p_{n+1}
+    h_t = g^(1/p_{n+1})
 
-This means that all `e(g_i, h_i) = e(g, h)^q`. This ensures that an attacker
-can't pair some `g_i` with the wrong `h_i` and get anything useful back. Note: I
-assume there is a better way to do this...
+This means that all `e(g_i, h_i) = e(g, h)`. This ensures that an attacker can't
+pair some `g_i` with the wrong `h_i` and get anything useful back.
 
 For each consumer, every day, the producer computes the consumer secret
 
@@ -204,7 +212,7 @@ For each consumer, every day, the producer computes the consumer secret
 
 The day's public component (`Pk_t`) is:
 
-    Pk_t = h_{n+1}^t, σ(h_{n+1}^t) // σ is a signature by the producer.
+    Pk_t = h_t^t, σ(h_t^t) // σ is a signature by the producer.
 
 For the content host, for each resource, the producer computes two public
 components:
@@ -213,7 +221,7 @@ components:
     // n is the maximum number of groups a consumer can be in per producer.
     Pk_rh = {[h_n^(r*γ_iⁿ), ..., h_3^(r*γ_i³), h_2^(r*γ_i²), h_1^(r*γ_i), h_0^r], ...}
     σ(Pk_r)
-    Pk_rg = g_{n+1}^r
+    Pk_rg = g_t^r
 
 ### Protocol
 
@@ -227,7 +235,7 @@ Then, the content host verifies the signature on `Pk_t`.
 
 Next, the content host chooses some secret `s` and computes,
 
-    K = e(Pk_rg^s, Pk_t) = e(g, h)^(q*r*s*t)
+    K = e(Pk_rg^s, Pk_t) = e(g, h)^(r*s*t)
     Chal = SymmetricEncrypt(K, s)
     Pk_rh^s = {[h_n^(r*s*γ_iⁿ), ..., h_3^(r*s*γ_i³), h_2^(r*s*γ_i²), h_1^(r*s*γ_i), h_0^(r*s)], ...}
 
@@ -238,10 +246,10 @@ The content then sends `Chal`, `Pk_rh^s`, and `Pk_rg` to consumer.
 For each element in `Pk_rh^s`, the consumer uses `Sk_u` to calculate:
 
     K = e(h_3^(r*s*γ_i³), g_3^a)*e(h_2^(r*s*γ_i²), g_2^b)*e(h_1^(r*s*γ_i¹), g_1^c)*e(h_0^(r*s), g_0^d)
-      = e(h, g)^(q*r*s*t*(a*γ_i³ + b*γ_i² + c*γ_i¹ + d))
+      = e(h, g)^(r*s*t*(a*γ_i³ + b*γ_i² + c*γ_i¹ + d))
 
 And try to decrypt `Chal`. If `γ_i` is one of the user's group, the polynomial
-should evaluate to 1 leaving `e(h, g)^(q*r*s*t)`.
+should evaluate to 1 leaving `e(h, g)^(r*s*t)`.
 
 Return `s` to the content host.
 
@@ -250,6 +258,13 @@ Return `s` to the content host.
 We should probably include a randomly generated "group" in each consumer secret
 but this is mostly gut feeling.
 
+### Discussion
+
+So, I'm a bit concerned about the security of this protocol. With collusion,
+users will likely be able to learn `g^(t*γ_i)` all and `g^t` but I don't think
+this breaks security.
+
+
 # Been There, Done That
 
 ## Stupid Always Online Scheme
@@ -257,6 +272,8 @@ but this is mostly gut feeling.
 This is a very simple authentication scheme that gives us *everything* we want
 in terms of privacy/security and simplicity but is terribly inefficient in terms
 of network communication.
+
+https://idemixdemo.mybluemix.net/
 
 ### Protocol
 
@@ -289,12 +306,6 @@ every client gets a certificate/token for every resource it can access.
 
 1. If we use certificates, tons of up-front computation. If we use tokens, we
    have to modify ACLs to revoke access.
-2. Publishers need to remember every piece of content they have ever published
-   and who has access to it.
-3. Consumers need to remember every piece of content they have access to.
-
-## Group Secret Keys
-
 Every group is identified by a unique secret key.
 
 ### Protocol
