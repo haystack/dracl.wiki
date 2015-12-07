@@ -384,6 +384,12 @@ every client gets a certificate/token for every resource it can access.
 
 1. If we use certificates, tons of up-front computation. If we use tokens, we
    have to modify ACLs to revoke access.
+2. Publishers need to remember every piece of content they have ever published
+   and who has access to it.
+3. Consumers need to remember every piece of content they have access to.
+
+## Group Secret Keys
+
 Every group is identified by a unique secret key.
 
 ### Protocol
@@ -405,4 +411,6 @@ proves it knows the asymmetric secret key (by, e.g., signing some document).
    the producer must update all published ACLs that include that group.
 
 2. Users learn about the groups they are in.
+
+
 
