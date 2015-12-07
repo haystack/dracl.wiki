@@ -27,9 +27,7 @@ following rules:
 
 * The content host should be stateless with respect to authentication. The
   consumer should be responsible for storing any intermediate state.
-* Authentication should complete in one round trip (challenge, response). That
-  is, two steps and two function calls. We can do multiple round trips if
-  necessary but we need to make sure the API is very small.
+* The system should expose a *limited* API to the content host.
 
 ### Proposed Multi-Round Trip API
 
@@ -49,7 +47,52 @@ protocol run again. Basically, this is a black box state machine.
 
 ## Unavoidable
 
-TODO
+### Consumers learn when they can access content
+
+Users know the set of things they can access. Obviously.
+
+### Consumers learn that they cannot access content
+
+Unfortunately, users may also learn about content they cannot access. This
+information leakage can be limited by not telling users about content that they
+can't access (or by mixing in content that no user can access).
+
+### Consumers loosely categorize consumers
+
+Basically, there are a couple of ways in which consumers can learn about the
+producer's groups that we can't fix.
+
+#### Through collusion
+
+If multiple users collude, they can always determine which content is accessible
+by any subset of the colluding users. If some subset is able to access a set of
+content and another subset is not, the users can conclude that the first subset
+is probably in a group to which the second subset does not belong.
+
+#### Over time
+
+Over time, users will be added and removed from groups. They can use this to map
+out which content they gain and lose access to as follows:
+
+    time r1 r2 r3 ...
+    -----------------
+    1    y  n  n
+    2    y  y  y
+    ...
+
+If a consumer Alice learns, through some side channel (e.g. the content itself),
+that some other consumer Bob can access r2, Alice can deduce that Bob can likely
+also access r3.
+
+### Consumers can learn when added/removed from groups
+
+This is a direct consequence of learning access patterns and changing access
+over time.
+
+### Content hosts can fingerprint users
+
+Content hosts can fingerprint users based on the content they can access. This
+can be mitigated by asking a user if he or she wishes to authenticate.
 
 ## Authenticating with partial state reveals groups (over time)
 
@@ -264,6 +307,41 @@ So, I'm a bit concerned about the security of this protocol. With collusion,
 users will likely be able to learn `g^(t*γ_i)` all and `g^t` but I don't think
 this breaks security.
 
+### Privacy
+
+This system has the following privacy deficiencies in addition to the
+unavoidable ones.
+
+#### The publisher is public
+
+In this protocol, both authorized consumers (consumers who can access the
+content) and the content host must learn the identity (really, a pseudonym) of
+the publisher.
+
+#### Consumers learn when a resource's ACL has not been replaced
+
+The challenge contains a signature that's only replaced when the ACL itself is
+replaced so users can learn when the ACL has been replaced. Note: users can't
+tell if the new ACL differs from the old one.
+
+#### Consumers can *prove* that they have been added/removed from group(s)
+
+Learning that one has likely been added/removed from a group is impossible to
+prevent but this protocol allows users to prove that they have been
+added/removed from at least one group. They can do this because they can prove
+that they have lost access to a resource which hasn't had its ACL replaced.
+
+#### Consumers can definitively learn if they share groups by collusion
+
+If multiple users collude, they can definitively learn whether or not they are
+in the same group because challenges are not atomic. If two users can decrypt
+the same part of a challenge, they can conclude that they are in the same group.
+
+### Security
+
+Consumers will retain access to content in groups from which they have been
+removed for a day. Note: we can shrink this window a bit which I'll explain
+later...
 
 # Been There, Done That
 
